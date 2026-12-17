@@ -1,89 +1,147 @@
 "use client";
 
 import { useState } from "react";
-import { addFeedback } from "@/app/actions";
+import { addFeedback, addRequest } from "@/app/actions";
 import { btn, input } from "@/components/ui";
+import { NEEDS } from "@/lib/needs";
 
-// End-of-lesson feedback: 1–5 stars and an optional comment.
-// Each student can send one feedback per teacher per day (also enforced in the database).
-export function FeedbackForm({ classId, alreadySent }: { classId: number; alreadySent: boolean }) {
-  const [rating, setRating] = useState(0);
-  const [verdict, setVerdict] = useState<"good" | "bad" | null>(null);
+// One form for "what would you like from the teacher?": pick what would help (private chart for the
+// teacher) and/or write a request (shown on the class board). Empty name = anonymous (class required).
+export function FeedbackForm({
+  classId,
+  alreadySent,
+  limited,
+  defaultClass,
+}: {
+  classId: number;
+  alreadySent: boolean;
+  limited: boolean;
+  defaultClass?: string;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [name, setName] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const canPick = !(limited && alreadySent);
 
-  if (done || alreadySent) {
+  if (done) {
     return (
-      <p className="text-lg text-mint">
-        {done ? "תודה! המשוב נשלח למורה 🙏" : "כבר נתתם משוב למורה הזה היום. תודה! אפשר לתת משוב נוסף מחר 🙂"}
-      </p>
+      <div className="flex flex-col gap-2">
+        <p className="text-lg text-mint">תודה! זה יעזור למורה להבין מה אתם צריכים 🙏</p>
+        {!limited && (
+          <button
+            type="button"
+            onClick={() => {
+              setDone(false);
+              setPicked([]);
+              setName("");
+              setError(null);
+            }}
+            className="w-fit text-sm text-dim hover:text-mint"
+          >
+            לשלוח עוד הודעה
+          </button>
+        )}
+      </div>
     );
+  }
+
+  function toggle(key: string) {
+    setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : [...p, key]));
   }
 
   return (
     <form
       action={async (formData) => {
-        const result = await addFeedback(formData);
-        if (result.ok) setDone(true);
-        else setError(result.message ?? "משהו השתבש");
+        const text = String(formData.get("text") ?? "").trim();
+        if (!picked.length && !text) return setError("בחרו לפחות דבר אחד שיעזור לכם, או כתבו בקשה");
+        if (picked.length) {
+          const fb = new FormData();
+          fb.set("classId", String(classId));
+          picked.forEach((k) => fb.append("need", k));
+          fb.set("otherText", String(formData.get("otherText") ?? ""));
+          fb.set("authorClass", String(formData.get("authorClass") ?? ""));
+          const r = await addFeedback(fb);
+          if (!r.ok) return setError(r.message ?? "משהו השתבש");
+        }
+        if (text) {
+          const rq = new FormData();
+          rq.set("classId", String(classId));
+          rq.set("text", text);
+          rq.set("author", String(formData.get("author") ?? ""));
+          rq.set("authorClass", String(formData.get("authorClass") ?? ""));
+          const r = await addRequest(rq);
+          if (!r.ok) return setError(r.message ?? "משהו השתבש");
+        }
+        setDone(true);
       }}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4 border border-line p-4"
     >
-      <input type="hidden" name="classId" value={classId} />
-      <input type="hidden" name="rating" value={rating} />
-      <input type="hidden" name="verdict" value={verdict ?? ""} />
-      <p className="font-bold">האם השיעור היה טוב?</p>
-      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="האם השיעור היה טוב">
-        {(
-          [
-            ["good", "👍 היה טוב"],
-            ["bad", "👎 לא היה טוב"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            type="button"
-            key={key}
-            role="radio"
-            aria-checked={verdict === key}
-            onClick={() => setVerdict(key)}
-            className={`border px-4 py-3 text-lg transition ${
-              verdict === key ? "border-mint bg-mint text-ink" : "border-line bg-white hover:border-mint"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {canPick ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-bold">מה היה עוזר לכם להבין טוב יותר? (אפשר לבחור כמה)</legend>
+          <div className="flex flex-wrap gap-2">
+            {NEEDS.map((n) => {
+              const on = picked.includes(n.key);
+              return (
+                <button
+                  type="button"
+                  key={n.key}
+                  aria-pressed={on}
+                  onClick={() => toggle(n.key)}
+                  className={`border px-4 py-2 transition ${
+                    on ? "border-mint bg-mint text-ink" : "border-line bg-white text-paper hover:border-mint"
+                  }`}
+                >
+                  {n.emoji} {n.label}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : (
+        <p className="text-muted">כבר בחרתם היום מה יעזור לכם. אפשר לשלוח עוד בקשה מחר 🙂</p>
+      )}
+
+      {picked.includes("other") && (
+        <input name="otherText" required maxLength={150} placeholder="אחר: מה היה עוזר לכם?" className={input} />
+      )}
+
+      <label className="flex flex-col gap-2">
+        <span className="font-bold">רוצים לבקש עוד משהו מהמורה? (לא חובה, תופיע בלוח הבקשות)</span>
+        <textarea
+          name="text"
+          maxLength={300}
+          rows={2}
+          placeholder="למשל: אפשר לפתוח חלון? / אפשר עוד דוגמה על הנושא של היום?"
+          className={input}
+        />
+      </label>
+
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <input
+          name="author"
+          maxLength={80}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="השם שלכם (ריק = אנונימי)"
+          className={input}
+        />
+        <input
+          name="authorClass"
+          defaultValue={defaultClass}
+          required
+          maxLength={20}
+          placeholder="הכיתה שלכם, למשל י1"
+          className={input}
+        />
       </div>
-      <p className="font-bold">דירוג</p>
-      <div className="flex gap-1" dir="ltr" role="radiogroup" aria-label="דירוג">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            type="button"
-            key={n}
-            onClick={() => setRating(n)}
-            aria-label={`${n} כוכבים`}
-            aria-checked={rating === n}
-            role="radio"
-            className={`text-4xl transition ${n <= rating ? "text-mint" : "text-dim hover:text-muted"}`}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-      <input name="authorClass" required maxLength={20} placeholder="הכיתה שלכם (חובה), למשל יא3" className={input} />
-      <textarea
-        name="comment"
-        required
-        maxLength={300}
-        rows={3}
-        placeholder={verdict === "bad" ? "למה לא היה טוב? מה אפשר לשפר?" : verdict === "good" ? "למה היה טוב? מה עזר לכם?" : "למה? (חובה)"}
-        className={input}
-      />
-      <button disabled={!rating || !verdict} className={btn}>
-        שליחת משוב
-      </button>
+
+      <button className={`${btn} self-start`}>שליחה למורה</button>
       {error && <p className="text-ember" role="alert">{error}</p>}
-      <p className="text-sm text-dim">אפשר לשלוח משוב אחד ביום לכל מורה. המשוב אנונימי למורה, אבל צריך לכתוב את הכיתה. מודרטור של בית הספר יכול לראות מי כתב, כדי למנוע בריונות.</p>
+      <p className="text-sm text-dim">
+        {name.trim() === "" ? "בעילום שם המורה רואה רק את הכיתה שלכם. " : ""}מודרטור של בית הספר יכול לראות מי כתב, כדי למנוע פגיעה.
+      </p>
     </form>
   );
 }

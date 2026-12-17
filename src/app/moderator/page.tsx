@@ -6,6 +6,7 @@ import { Label, TopBar } from "@/components/Brand";
 import { Loading, authorLabel, time } from "@/components/ui";
 import { getModerator, requireMe } from "@/lib/auth";
 import { listModeratedPosts } from "@/lib/classroom";
+import { NEED_LABELS } from "@/lib/needs";
 
 // Moderator page: every request and feedback, with the REAL author (even when posted anonymously).
 // Only the moderator role can open it. Teachers cannot.
@@ -46,12 +47,12 @@ async function ModeratorView() {
         <Label>מודרטור</Label>
         <h1 className="text-4xl font-bold">פאנל מודרטור</h1>
         <p className="text-muted">
-          כאן רואים מי באמת כתב כל בקשה ומשוב, גם כשהם נשלחו בעילום שם. השתמשו בזה רק כדי לטפל בבריונות והטרדה.
+          כאן רואים מי באמת כתב כל בקשה והודעה למורה, גם כשהן נשלחו בעילום שם. השתמשו בזה רק כדי לטפל בבריונות והטרדה.
         </p>
       </section>
 
       {posts.length === 0 ? (
-        <p className="text-muted">אין עדיין בקשות או משובים.</p>
+        <p className="text-muted">אין עדיין בקשות או הודעות למורה.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {posts.map((p) => {
@@ -62,10 +63,15 @@ async function ModeratorView() {
                 className={`flex flex-col gap-2 border p-4 ${anonymous ? "border-ember/60" : "border-line"}`}
               >
                 <p className="text-sm text-dim">
-                  {p.kind === "request" ? "בקשה" : `משוב ${"★".repeat(p.rating ?? 0)}`} · {p.class_name} · המורה{" "}
+                  {p.kind === "request" ? "בקשה" : "מה יעזור להבין"} · {p.class_name} · המורה{" "}
                   {p.teacher_name} · <span dir="ltr">{time.format(new Date(p.created_at))}</span>
                 </p>
-                <p className="leading-7">{p.text || <span className="text-dim">ללא טקסט</span>}</p>
+                {p.needs && p.needs.length > 0 && (
+                  <p className="text-muted">{p.needs.map((n) => NEED_LABELS[n] ?? n).join(" · ")}</p>
+                )}
+                {(p.text || !p.needs?.length) && (
+                  <p className="leading-7">{p.text || <span className="text-dim">ללא טקסט</span>}</p>
+                )}
                 <p className="text-sm">
                   <span className="text-muted">מוצג לכולם: {authorLabel(p.shown_author, p.author_class)}</span>
                   {" · "}

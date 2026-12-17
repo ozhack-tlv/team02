@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
+import { AnnouncementList } from "@/components/AnnouncementList";
+import { HelpBot } from "@/components/HelpBot";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { PulseButtons } from "@/components/PulseButtons";
 import { Loading, authorLabel, btn, btnSmall } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
-import { PULSE_KINDS, getClass, hasFeedbackToday, listRequests, parseId } from "@/lib/classroom";
-import { RequestForm } from "@/components/RequestForm";
+import { PULSE_KINDS, feedbackLimitOn, getClass, hasFeedbackToday, needsFeedbackReminder, listAnnouncements, listRequests, parseId } from "@/lib/classroom";
 import { meToo } from "@/app/actions";
 
 // Student view of a class: understanding meter, requests board, lesson feedback.
@@ -31,7 +32,13 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
   const classId = parseId((await params).id);
   const cls = classId ? await getClass(classId) : null;
   if (!cls) notFound();
-  const [requests, sentToday] = await Promise.all([listRequests(cls.id), hasFeedbackToday(me.id, cls.owner_id)]);
+  const [requests, sentToday, limited, announcements, remind] = await Promise.all([
+    listRequests(cls.id),
+    hasFeedbackToday(me.id, cls.owner_id),
+    feedbackLimitOn(),
+    listAnnouncements(cls.id, 50),
+    me.role === "student" ? needsFeedbackReminder(me.id, cls.id) : false,
+  ]);
 
   return (
     <>
@@ -44,16 +51,29 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
         </Link>
       </section>
 
+      {remind && (
+        <a href="#feedback" className="flex items-center gap-3 border border-ember/40 bg-white p-4 text-ember">
+          <span aria-hidden>⏰</span>
+          <span className="flex-1">
+            <b>תזכורת:</b> עברו שבועיים או יותר מאז שכתבתם למורה מה יעזור לכם להבין. נשמח לשמוע מכם!
+          </span>
+          <span className="underline">לטופס</span>
+        </a>
+      )}
+
+      <AnnouncementList classId={cls.id} items={announcements} isStudent={me.role === "student"} />
+
       <section className="flex flex-col gap-4">
-        <Label>עכשיו בשיעור</Label>
-        <h2 className="text-2xl font-bold">איך אתם מרגישים עכשיו?</h2>
+        <Label>אחרי השיעור</Label>
+        <h2 className="text-2xl font-bold">איך אתם מרגישים שהלך השיעור?</h2>
         <PulseButtons classId={cls.id} options={PULSE_KINDS} />
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section id="feedback" className="flex scroll-mt-4 flex-col gap-4">
         <Label>בקשות</Label>
         <h2 className="text-2xl font-bold">מה הייתם רוצים מהמורה?</h2>
-        <RequestForm classId={cls.id} />
+        <HelpBot classId={cls.id} />
+        <FeedbackForm classId={cls.id} alreadySent={sentToday} limited={limited} defaultClass={me.className ?? undefined} />
 
         {requests.length === 0 ? (
           <p className="text-muted">אין עדיין בקשות. תהיו הראשונים!</p>
@@ -84,11 +104,6 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
-      <section className="flex flex-col gap-4 border border-line p-6">
-        <Label>משוב</Label>
-        <h2 className="text-2xl font-bold">איך היה השיעור?</h2>
-        <FeedbackForm classId={cls.id} alreadySent={sentToday} />
-      </section>
     </>
   );
 }

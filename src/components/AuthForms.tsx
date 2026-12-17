@@ -9,6 +9,7 @@ export function StudentForm() {
   return (
     <form action={action} className="flex flex-col gap-3">
       <input name="name" required maxLength={40} autoComplete="off" placeholder="השם שלכם" className={input} />
+      <input name="class" maxLength={20} autoComplete="off" placeholder="כיתה (לתלמיד חדש), למשל י1" className={input} />
       <input name="code" required dir="ltr" inputMode="numeric" autoComplete="off" placeholder="קוד תלמידים" className={`${input} text-start`} />
       <button disabled={pending} className={btn}>
         {pending ? "נכנס..." : "כניסה"}

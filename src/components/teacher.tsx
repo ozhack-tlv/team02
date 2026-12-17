@@ -27,7 +27,7 @@ export async function teacherGate(
   return { cls };
 }
 
-type Tab = "board" | "feedback" | "chat";
+type Tab = "board" | "feedback" | "chat" | "announcements" | "notes";
 
 // Header + tabs shared by the teacher pages.
 export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Tab }) {
@@ -35,8 +35,10 @@ export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Ta
   const base = `/c/${cls.id}/teacher`;
   const tabs: { key: Tab; href: string; label: string }[] = [
     { key: "board", href: base, label: "לוח השיעור" },
-    { key: "feedback", href: `${base}/feedback`, label: "משובים" },
+    { key: "feedback", href: `${base}/feedback`, label: "מה הכיתה צריכה" },
     { key: "chat", href: `${base}/chat`, label: unread ? `צ'אט (${unread} חדשות)` : "צ'אט" },
+    { key: "announcements", href: `${base}/announcements`, label: "הודעות לכיתה" },
+    { key: "notes", href: `${base}/notes`, label: "ההערות שלי" },
   ];
   return (
     <section className="flex flex-col gap-4">

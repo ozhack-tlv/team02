@@ -10,7 +10,7 @@ import { sql } from "@/lib/db";
 // The session is a signed cookie. The signing secret comes from process.env.
 
 export type Role = "teacher" | "student" | "moderator";
-export type Me = { id: string; name: string; role: Role };
+export type Me = { id: string; name: string; role: Role; className: string | null };
 
 const COOKIE = "session";
 const MONTH = 60 * 60 * 24 * 30;
@@ -69,9 +69,9 @@ async function sessionUserId(): Promise<string | null> {
 export async function getMe(): Promise<Me | null> {
   const userId = await sessionUserId();
   if (!userId) return null;
-  const rows = await sql`select name, role from profiles where user_id = ${userId}`;
+  const rows = await sql`select name, role, class from profiles where user_id = ${userId}`;
   if (!rows[0]) return null;
-  return { id: userId, name: rows[0].name as string, role: rows[0].role as Role };
+  return { id: userId, name: rows[0].name as string, role: rows[0].role as Role, className: (rows[0].class as string | null) ?? null };
 }
 
 export async function requireMe(): Promise<Me> {

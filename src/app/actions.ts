@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { getThread, getThreadForUser, markThreadRead, parseId, type PulseKind } from "@/lib/classroom";
+import { getThread, getThreadForUser, hasFeedbackToday, markThreadRead, parseId, type PulseKind } from "@/lib/classroom";
 import { ownsClass, requireMe } from "@/lib/auth";
+import { NEED_LABELS, isNeedKey } from "@/lib/needs";
 
 function text(formData: FormData, key: string, max: number): string {
   return String(formData.get(key) ?? "").trim().slice(0, max);
@@ -71,7 +72,7 @@ export async function toggleDone(formData: FormData) {
 
 // ----- Understanding meter -----
 
-const KINDS: PulseKind[] = ["got_it", "lost", "too_fast", "need_break"];
+const KINDS: PulseKind[] = ["got_it", "lost", "too_fast", "want_practice"];
 
 export async function sendPulse(classId: number, kind: PulseKind) {
   await requireMe();
@@ -93,23 +94,29 @@ export async function resetPulse(formData: FormData) {
 export async function addFeedback(formData: FormData): Promise<{ ok: boolean; message?: string }> {
   const me = await requireMe();
   const classId = parseId(String(formData.get("classId")));
-  const rating = Number(formData.get("rating"));
-  const comment = text(formData, "comment", 300);
   const authorClass = text(formData, "authorClass", 20);
-  const verdict = formData.get("verdict");
-  if (!classId || !Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, message: "חסר דירוג" };
-  if (verdict !== "good" && verdict !== "bad") return { ok: false, message: "בחרו אם השיעור היה טוב או לא טוב" };
-  if (!comment) return { ok: false, message: "כתבו למה (בכמה מילים)" };
-  if (!authorClass) return { ok: false, message: "המשוב אנונימי, ולכן צריך לכתוב את הכיתה שלכם" };
+  // What the student asks the teacher to do. Only known options are accepted.
+  const needs = [...new Set(formData.getAll("need").map(String).filter(isNeedKey))];
+  // "Other" comes with the student's own words, shown to the teacher at the start of the message.
+  const otherText = needs.includes("other") ? text(formData, "otherText", 150) : "";
+  if (needs.includes("other") && !otherText) return { ok: false, message: "כתבו מה היה עוזר לכם (אחר)" };
+  const extra = text(formData, "comment", 300);
+  const comment = (otherText ? `אחר: ${otherText}${extra ? ` | ${extra}` : ""}` : extra).slice(0, 460) || null;
+  if (!classId) return { ok: false, message: "משהו השתבש" };
+  if (!needs.length && !comment) return { ok: false, message: "בחרו לפחות דבר אחד שיעזור לכם, או כתבו כמה מילים" };
+  if (!authorClass) return { ok: false, message: "זה אנונימי, ולכן צריך לכתוב את הכיתה שלכם" };
 
-  // The unique index (user, teacher, day) makes a second feedback the same day a no-op.
-  const inserted = await sql`
-    insert into feedback (class_id, rating, comment, verdict, author_class, user_id, teacher_id)
-    select ${classId}, ${rating}, ${comment}, ${verdict}, ${authorClass}, ${me.id}, c.owner_id from classes c where c.id = ${classId}
-    on conflict (user_id, teacher_id, day) do nothing
-    returning id`;
+  const classRows = await sql`select owner_id from classes where id = ${classId}`;
+  if (!classRows[0]) return { ok: false, message: "הכיתה לא נמצאה" };
+  const teacherId = classRows[0].owner_id as string;
+  // Daily limit (a switch in the database; off while the team is experimenting).
+  if (await hasFeedbackToday(me.id, teacherId)) {
+    return { ok: false, message: "כבר שלחתם למורה הזה היום. אפשר שוב מחר 🙂" };
+  }
+  await sql`
+    insert into feedback (class_id, comment, needs, author_class, user_id, teacher_id)
+    values (${classId}, ${comment}, ${needs}, ${authorClass}, ${me.id}, ${teacherId})`;
   revalidatePath(`/c/${classId}`, "layout");
-  if (!inserted.length) return { ok: false, message: "כבר נתתם משוב למורה הזה היום. אפשר שוב מחר 🙂" };
   return { ok: true };
 }
 
@@ -148,4 +155,49 @@ export async function sendTeacherMessage(formData: FormData) {
   await sql`update chat_threads set last_message_at = now() where id = ${thread.id}`;
   await markThreadRead(thread.id);
   revalidatePath(`/c/${classId}`, "layout");
+}
+
+export async function postAnnouncement(formData: FormData) {
+  const me = await requireMe();
+  const classId = parseId(String(formData.get("classId")));
+  let body = text(formData, "text", 500);
+  // A reply to the most requested need of the day starts with that need.
+  const need = String(formData.get("need") ?? "");
+  if (isNeedKey(need)) body = `בנוגע ל"${NEED_LABELS[need]}": ${body}`;
+  if (!classId || !body || !(await ownsClass(me, classId))) return;
+  await sql`insert into announcements (class_id, text) values (${classId}, ${body})`;
+  revalidatePath(`/c/${classId}`, "layout");
+}
+
+// A student's browser reports which announcements were on screen. Counted once per student.
+export async function markAnnouncementsSeen(classId: number, ids: number[]) {
+  const me = await requireMe();
+  if (me.role !== "student") return;
+  const clean = ids.filter((n) => Number.isInteger(n) && n > 0).slice(0, 50);
+  if (!clean.length) return;
+  await sql`
+    insert into announcement_views (announcement_id, user_id)
+    select a.id, ${me.id} from announcements a
+    where a.class_id = ${classId} and a.id = any(${clean}::int[])
+    on conflict do nothing`;
+}
+
+export async function deleteAnnouncement(formData: FormData) {
+  const me = await requireMe();
+  const classId = parseId(String(formData.get("classId")));
+  const id = parseId(String(formData.get("id")));
+  if (!classId || !id || !(await ownsClass(me, classId))) return;
+  await sql`delete from announcements where id = ${id} and class_id = ${classId}`;
+  revalidatePath(`/c/${classId}`, "layout");
+}
+
+export async function saveNotes(formData: FormData) {
+  const me = await requireMe();
+  const classId = parseId(String(formData.get("classId")));
+  const body = text(formData, "body", 10000);
+  if (!classId || !(await ownsClass(me, classId))) return;
+  await sql`
+    insert into teacher_notes (class_id, user_id, body) values (${classId}, ${me.id}, ${body})
+    on conflict (class_id, user_id) do update set body = ${body}, updated_at = now()`;
+  revalidatePath(`/c/${classId}/teacher/notes`);
 }

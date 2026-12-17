@@ -16,19 +16,18 @@ export type RequestRow = {
 };
 export type FeedbackRow = {
   id: number;
-  rating: number;
   comment: string | null;
   author_class: string | null;
-  verdict: "good" | "bad" | null;
+  needs: string[]; // what the student asked the teacher to do (keys from lib/needs.ts)
   created_at: string;
 };
-export type PulseKind = "got_it" | "lost" | "too_fast" | "need_break";
+export type PulseKind = "got_it" | "lost" | "too_fast" | "want_practice";
 
 export const PULSE_KINDS: { kind: PulseKind; label: string; emoji: string }[] = [
   { kind: "got_it", label: "הבנתי", emoji: "👍" },
   { kind: "lost", label: "לא הבנתי", emoji: "🤔" },
   { kind: "too_fast", label: "מהר מדי", emoji: "🐢" },
-  { kind: "need_break", label: "צריך הפסקה", emoji: "☕" },
+  { kind: "want_practice", label: "רוצה עוד תרגול", emoji: "💪" },
 ];
 
 // Clicks older than this don't count on the meter.
@@ -67,22 +66,35 @@ export async function pulseCounts(classId: number): Promise<Record<PulseKind, nu
     where p.class_id = ${classId}
       and p.created_at > greatest(c.pulse_reset_at, now() - make_interval(mins => ${PULSE_WINDOW_MINUTES}))
     group by p.kind`) as { kind: PulseKind; n: number }[];
-  const counts = { got_it: 0, lost: 0, too_fast: 0, need_break: 0 };
+  const counts = { got_it: 0, lost: 0, too_fast: 0, want_practice: 0 };
   for (const row of rows) counts[row.kind] = row.n;
   return counts;
 }
 
+// The need most students asked for today (Israel time), or null.
+export async function topNeedToday(classId: number): Promise<{ need: string; count: number } | null> {
+  const rows = (await sql`
+    select n as need, count(*)::int as count
+    from feedback, unnest(needs) as n
+    where class_id = ${classId}
+      and (created_at at time zone 'Asia/Jerusalem')::date = (now() at time zone 'Asia/Jerusalem')::date
+    group by n order by count desc limit 1`) as { need: string; count: number }[];
+  return rows[0] ?? null;
+}
+
 export async function feedbackSummary(classId: number) {
-  const [stats] = (await sql`
-    select count(*)::int as n, coalesce(round(avg(rating)::numeric, 1), 0)::float as avg,
-      count(*) filter (where verdict = 'good')::int as good,
-      count(*) filter (where verdict = 'bad')::int as bad
-    from feedback where class_id = ${classId}`) as { n: number; avg: number; good: number; bad: number }[];
+  // How many students asked for each thing, most requested first.
+  const needCounts = (await sql`
+    select n as need, count(*)::int as count
+    from feedback, unnest(needs) as n
+    where class_id = ${classId}
+    group by n order by count desc`) as { need: string; count: number }[];
+  const [stats] = (await sql`select count(*)::int as n from feedback where class_id = ${classId}`) as { n: number }[];
   const recent = (await sql`
-    select id, rating, comment, author_class, verdict, created_at from feedback
+    select id, comment, author_class, needs, created_at from feedback
     where class_id = ${classId}
     order by created_at desc limit 30`) as FeedbackRow[];
-  return { count: stats.n, average: stats.avg, good: stats.good, bad: stats.bad, recent };
+  return { count: stats.n, needCounts, recent };
 }
 
 // ----- Private chat -----
@@ -137,8 +149,15 @@ export async function markThreadRead(threadId: number) {
 
 // ----- Feedback limit -----
 
-// A student may give one feedback per teacher per day (Israel time).
+// The daily limit is a switch in app_settings (feedback_daily_limit = 'on' | 'off').
+export async function feedbackLimitOn(): Promise<boolean> {
+  const rows = await sql`select value from app_settings where key = 'feedback_daily_limit'`;
+  return rows[0]?.value === "on";
+}
+
+// With the limit on, a student may send one message per teacher per day (Israel time).
 export async function hasFeedbackToday(userId: string, teacherId: string): Promise<boolean> {
+  if (!(await feedbackLimitOn())) return false;
   const rows = await sql`
     select 1 from feedback
     where user_id = ${userId} and teacher_id = ${teacherId}
@@ -152,7 +171,7 @@ export type ModeratedPost = {
   id: number;
   kind: "request" | "feedback";
   text: string;
-  rating: number | null;
+  needs: string[] | null;
   shown_author: string | null; // what everyone else sees ("אנונימי" when null)
   author_class: string | null;
   real_name: string | null; // the real user - only the moderator ever sees this
@@ -164,13 +183,48 @@ export type ModeratedPost = {
 export async function listModeratedPosts(): Promise<ModeratedPost[]> {
   const rows = await sql`
     select * from (
-      select r.id, 'request' as kind, r.text, null::int as rating, r.author as shown_author, r.author_class,
+      select r.id, 'request' as kind, r.text, null::text[] as needs, r.author as shown_author, r.author_class,
              p.name as real_name, c.name as class_name, c.teacher_name, r.created_at
       from requests r join classes c on c.id = r.class_id left join profiles p on p.user_id = r.user_id
       union all
-      select f.id, 'feedback' as kind, (case f.verdict when 'good' then 'טוב: ' when 'bad' then 'לא טוב: ' else '' end) || coalesce(f.comment, '') as text, f.rating, null as shown_author, f.author_class,
+      select f.id, 'feedback' as kind, coalesce(f.comment, '') as text, f.needs, null as shown_author, f.author_class,
              p.name as real_name, c.name as class_name, c.teacher_name, f.created_at
       from feedback f join classes c on c.id = f.class_id left join profiles p on p.user_id = f.user_id
     ) x order by created_at desc limit 200`;
   return rows as ModeratedPost[];
+}
+
+export type AnnouncementRow = { id: number; text: string; created_at: string; this_week: boolean; views: number };
+
+// this_week: since Sunday (Israel time). views: how many students saw it.
+export async function listAnnouncements(classId: number, limit = 20): Promise<AnnouncementRow[]> {
+  const rows = await sql`
+    select a.id, a.text, a.created_at,
+      (a.created_at >= (date_trunc('week', (now() at time zone 'Asia/Jerusalem') + interval '1 day') - interval '1 day')
+        at time zone 'Asia/Jerusalem') as this_week,
+      (select count(*)::int from announcement_views v where v.announcement_id = a.id) as views
+    from announcements a
+    where a.class_id = ${classId} order by a.created_at desc limit ${limit}`;
+  return rows as AnnouncementRow[];
+}
+
+// Private to the teacher who wrote it.
+export async function getNotes(classId: number, userId: string): Promise<string> {
+  const rows = await sql`select body from teacher_notes where class_id = ${classId} and user_id = ${userId}`;
+  return (rows[0]?.body as string) ?? "";
+}
+
+export const REMINDER_DAYS = 14;
+
+// True when a student hasn't sent feedback to this class for two weeks
+// (or never did, and has had an account for two weeks).
+export async function needsFeedbackReminder(userId: string, classId: number): Promise<boolean> {
+  const rows = await sql`
+    select (
+      coalesce(
+        (select max(created_at) from feedback where user_id = ${userId} and class_id = ${classId}),
+        (select created_at from profiles where user_id = ${userId})
+      ) < now() - make_interval(days => ${REMINDER_DAYS})
+    ) as due`;
+  return rows[0]?.due === true;
 }

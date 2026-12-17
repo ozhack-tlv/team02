@@ -16,10 +16,16 @@ export async function studentLogin(_prev: string | null, formData: FormData): Pr
   const expected = (rows[0]?.value as string) ?? "";
   if (!expected || !safeEqual(code, expected)) return "הקוד שגוי";
 
+  // A new student must register with a class; an existing student keeps the class on file.
   const userId = `s:${name.toLowerCase()}`;
-  await sql`
-    insert into profiles (user_id, name, role) values (${userId}, ${name}, 'student')
-    on conflict (user_id) do nothing`;
+  const className = field(formData, "class", 20);
+  const existing = await sql`select 1 from profiles where user_id = ${userId}`;
+  if (!existing[0]) {
+    if (!className) return "תלמיד חדש? כתבו גם את הכיתה שלכם, למשל י1";
+    await sql`
+      insert into profiles (user_id, name, role, class) values (${userId}, ${name}, 'student', ${className})
+      on conflict (user_id) do nothing`;
+  }
   await startSession(userId);
   redirect("/app");
 }
