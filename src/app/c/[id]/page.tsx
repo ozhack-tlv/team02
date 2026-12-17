@@ -36,6 +36,9 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
         <Link href="/" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
         <h1 className="text-4xl font-bold">{cls.name}</h1>
         <p className="text-muted">המורה: {cls.teacher_name}</p>
+        <Link href={`/c/${cls.id}/chat`} className={`${btn} mt-2`}>
+          💬 צ&apos;אט פרטי עם המורה
+        </Link>
       </section>
 
       <section className="flex flex-col gap-4">

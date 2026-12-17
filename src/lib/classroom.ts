@@ -74,3 +74,53 @@ export async function feedbackSummary(classId: number) {
     order by created_at desc limit 30`) as FeedbackRow[];
   return { count: stats.n, average: stats.avg, recent };
 }
+
+// ----- Private chat -----
+
+export type ThreadRow = {
+  id: number;
+  student_name: string;
+  teacher_unread: number;
+  last_message_at: string;
+  last_text: string | null;
+};
+export type MessageRow = { id: number; from_teacher: boolean; text: string; created_at: string };
+
+export async function getThreadByToken(classId: number, token: string) {
+  const rows = await sql`
+    select id, student_name from chat_threads where class_id = ${classId} and token = ${token}`;
+  return (rows[0] as { id: number; student_name: string }) ?? null;
+}
+
+export async function getThread(classId: number, threadId: number) {
+  const rows = await sql`
+    select id, student_name from chat_threads where class_id = ${classId} and id = ${threadId}`;
+  return (rows[0] as { id: number; student_name: string }) ?? null;
+}
+
+export async function listThreads(classId: number): Promise<ThreadRow[]> {
+  const rows = await sql`
+    select t.id, t.student_name, t.teacher_unread, t.last_message_at,
+      (select m.text from chat_messages m where m.thread_id = t.id order by m.created_at desc limit 1) as last_text
+    from chat_threads t
+    where t.class_id = ${classId}
+    order by t.last_message_at desc`;
+  return rows as ThreadRow[];
+}
+
+export async function listMessages(threadId: number): Promise<MessageRow[]> {
+  const rows = await sql`
+    select id, from_teacher, text, created_at from chat_messages
+    where thread_id = ${threadId} order by created_at asc limit 300`;
+  return rows as MessageRow[];
+}
+
+export async function unreadTotal(classId: number): Promise<number> {
+  const [row] = await sql`
+    select coalesce(sum(teacher_unread), 0)::int as n from chat_threads where class_id = ${classId}`;
+  return row.n as number;
+}
+
+export async function markThreadRead(threadId: number) {
+  await sql`update chat_threads set teacher_unread = 0 where id = ${threadId}`;
+}

@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
@@ -8,15 +6,14 @@ import { Loading, btnSmall, input, time } from "@/components/ui";
 import {
   PULSE_KINDS,
   PULSE_WINDOW_MINUTES,
-  feedbackSummary,
-  getClass,
   listRequests,
-  parseId,
   pulseCounts,
 } from "@/lib/classroom";
+import { TeacherHeader, teacherGate } from "@/components/teacher";
+import { getTeacherCode } from "@/lib/auth";
 import { replyRequest, resetPulse, toggleDone } from "@/app/actions";
 
-// Teacher dashboard: live meter, requests with replies, feedback summary.
+// Teacher dashboard: live meter, requests with replies, links to feedback and chat.
 export default function TeacherPage(props: PageProps<"/c/[id]/teacher">) {
   return (
     <>
@@ -33,30 +30,25 @@ export default function TeacherPage(props: PageProps<"/c/[id]/teacher">) {
 
 async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
   await connection();
-  const classId = parseId((await params).id);
-  const cls = classId ? await getClass(classId) : null;
-  if (!cls) notFound();
-  const [requests, counts, feedback] = await Promise.all([
+  const gate = await teacherGate(params);
+  if (!gate.cls) return gate.login;
+  const { cls } = gate;
+  const [requests, counts, code] = await Promise.all([
     listRequests(cls.id),
     pulseCounts(cls.id),
-    feedbackSummary(cls.id),
+    getTeacherCode(cls.id),
   ]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const open = requests.filter((r) => !r.done).length;
 
   return (
     <>
-      <section className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
-        <h1 className="text-4xl font-bold">{cls.name} · לוח המורה</h1>
-        <p className="text-muted">
-          קישור לתלמידים:{" "}
-          <Link href={`/c/${cls.id}`} className="text-mint underline">
-            דף הכיתה
-          </Link>{" "}
-          · הדף מתעדכן לבד כל כמה שניות
+      <TeacherHeader cls={cls} active="board" />
+      {code && (
+        <p className="border border-mint/40 p-3 text-sm text-muted">
+          קוד המורה של הכיתה: <bdi dir="ltr" className="font-mono text-lg font-bold text-mint">{code}</bdi> · שמרו אותו כדי להיכנס מכל מחשב
         </p>
-      </section>
+      )}
 
       <section className="flex flex-col gap-4 border border-line p-6">
         <div className="flex items-center justify-between gap-3">
@@ -134,33 +126,6 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
         )}
       </section>
 
-      <section className="flex flex-col gap-4 border border-line p-6">
-        <Label>FEEDBACK</Label>
-        <p className="text-2xl font-bold">
-          {feedback.count ? (
-            <>
-              ממוצע <span className="text-mint">{feedback.average}</span> / 5{" "}
-              <span className="text-base font-normal text-muted">({feedback.count} משובים)</span>
-            </>
-          ) : (
-            "אין משובים עדיין"
-          )}
-        </p>
-        <ul className="flex flex-col divide-y divide-line">
-          {feedback.recent.map((f) => (
-            <li key={f.id} className="flex gap-4 py-2">
-              <span dir="ltr" className="shrink-0 text-mint">
-                {"★".repeat(f.rating)}
-                <span className="text-dim">{"★".repeat(5 - f.rating)}</span>
-              </span>
-              <span className="flex-1">{f.comment ?? <span className="text-dim">ללא הערה</span>}</span>
-              <span dir="ltr" className="shrink-0 font-mono text-sm text-dim">
-                {time.format(new Date(f.created_at))}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
     </>
   );
 }
