@@ -34,13 +34,13 @@
    bg-ink = page background, text-paper = main text, text-mint = accent (blue),
    text-ember = warnings/errors, text-muted / text-dim = secondary text, border-line = borders. */
 @theme {
-  --color-ink: #f5f5ff;
-  --color-paper: #1f2937;
-  --color-mint: #4f46e5;
+  --color-ink: #fbfbfc;
+  --color-paper: #18181b;
+  --color-mint: #3f3fa8;
   --color-ember: #c2410c;
   --color-muted: #4b5563;
   --color-dim: #6b7280;
-  --color-line: #e3e1f5;
+  --color-line: #e5e7eb;
   --font-sans: "Heebo", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -51,42 +51,26 @@
 
 body {
   background: var(--color-ink);
-  background-attachment: fixed;
   color: var(--color-paper);
   font-family: var(--font-sans);
 }
 
 /* Soft, rounded cards and controls (utilities still win over these base rules). */
 @layer components {
+  /* Flat, quiet surfaces: hairline borders, small radii, no drop shadows. */
   [class~="border"] {
-    border-radius: 1rem;
-  }
-  [class~="border"]:not(input):not(textarea):not(button):not(li > button) {
-    box-shadow: 0 1px 2px rgb(91 79 224 / 0.06), 0 6px 20px rgb(91 79 224 / 0.06);
-  }
-  [class~="bg-mint"] {
-    color: #fff;
-  }
-  header {
-    border-bottom: 0 !important;
-    box-shadow: 0 2px 0 0 transparent, 0 8px 24px rgb(91 79 224 / 0.08);
-    position: relative;
-  }
-  header::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 4px;
-    background: var(--color-mint);
+    border-radius: 0.375rem;
   }
   [class~="border"]:not(input):not(textarea):not(button) {
     background-color: #fff;
   }
+  [class~="bg-mint"] {
+    color: #fff;
+  }
   button,
   input:not([type="radio"]):not([type="checkbox"]),
   textarea {
-    border-radius: 0.6rem;
+    border-radius: 0.375rem;
   }
   input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
   textarea {

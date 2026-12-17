@@ -1,7 +1,7 @@
 // Small shared UI pieces for the classroom app.
 
 export const btn =
-  "w-fit shrink-0 bg-mint px-5 py-2 font-bold text-ink shadow-sm transition hover:opacity-90 disabled:opacity-40";
+  "w-fit shrink-0 bg-mint px-4 py-2 text-sm font-semibold text-ink transition hover:opacity-90 disabled:opacity-40";
 export const btnSmall =
   "shrink-0 border border-line bg-white px-3 py-1 text-sm text-muted transition hover:border-mint hover:text-mint";
 export const input =

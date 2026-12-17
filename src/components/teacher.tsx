@@ -6,7 +6,7 @@ import { getClass, parseId, unreadTotal, type ClassRow } from "@/lib/classroom";
 function NoAccess({ className }: { className: string }) {
   return (
     <section className="mx-auto flex w-full max-w-sm flex-col gap-3 border border-line p-6">
-      <h1 className="text-2xl font-bold">אין גישה</h1>
+      <h1 className="text-lg font-semibold">אין גישה</h1>
       <p className="text-muted">הדף הזה מיועד למורה של הכיתה &quot;{className}&quot; בלבד.</p>
       <Link href="/app" className="text-mint underline">
         חזרה לדף הבית
@@ -42,7 +42,7 @@ export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Ta
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <Link href="/app" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
-        <h1 className="text-4xl font-bold">{cls.name} · מורה</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{cls.name} · מורה</h1>
         <p className="text-muted">
           קישור לתלמידים:{" "}
           <Link href={`/c/${cls.id}`} className="text-mint underline">

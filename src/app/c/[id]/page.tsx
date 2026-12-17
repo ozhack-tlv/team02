@@ -46,7 +46,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
     <>
       <section className="flex flex-col gap-2">
         <Link href="/app" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
-        <h1 className="text-4xl font-bold">{cls.name}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{cls.name}</h1>
         <p className="text-muted">המורה: {cls.teacher_name}</p>
       </section>
 
@@ -64,13 +64,13 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
 
       <section className="flex flex-col gap-4">
         <Label>אחרי השיעור</Label>
-        <h2 className="text-2xl font-bold">איך אתם מרגישים שהלך השיעור?</h2>
+        <h2 className="text-lg font-semibold">איך אתם מרגישים שהלך השיעור?</h2>
         <PulseButtons classId={cls.id} options={PULSE_KINDS} />
       </section>
 
       <section id="feedback" className="flex scroll-mt-4 flex-col gap-4">
         <Label>בקשות</Label>
-        <h2 className="text-2xl font-bold">מה הייתם רוצים מהמורה?</h2>
+        <h2 className="text-lg font-semibold">מה הייתם רוצים מהמורה?</h2>
         <HelpBot classId={cls.id} chatOpen={hasThread} />
         <FeedbackForm classId={cls.id} alreadySent={sentToday} limited={limited} defaultClass={me.className ?? undefined} />
 

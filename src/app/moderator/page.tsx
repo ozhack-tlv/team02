@@ -33,7 +33,7 @@ async function ModeratorView() {
   if (!mod) {
     return (
       <section className="mx-auto flex w-full max-w-sm flex-col gap-3 border border-line p-6">
-        <h1 className="text-2xl font-bold">אין גישה</h1>
+        <h1 className="text-lg font-semibold">אין גישה</h1>
         <p className="text-muted">הדף הזה מיועד למודרטור של בית הספר בלבד.</p>
         <Link href="/" className="text-mint underline">
           חזרה לדף הבית
@@ -47,14 +47,14 @@ async function ModeratorView() {
     <>
       <section className="flex flex-col gap-2">
         <Label>מודרטור</Label>
-        <h1 className="text-4xl font-bold">פאנל מודרטור</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">פאנל מודרטור</h1>
         <p className="text-muted">
           כאן רואים מי באמת כתב כל בקשה והודעה למורה, גם כשהן נשלחו בעילום שם. השתמשו בזה רק כדי לטפל בבריונות והטרדה.
         </p>
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-2xl font-bold">דיווחים מהמורים ({reports.length})</h2>
+        <h2 className="text-lg font-semibold">דיווחים מהמורים ({reports.length})</h2>
         {reports.length === 0 ? (
           <p className="text-muted">אין דיווחים פתוחים.</p>
         ) : (
@@ -89,7 +89,7 @@ async function ModeratorView() {
         )}
       </section>
 
-      <h2 className="text-2xl font-bold">כל ההודעות</h2>
+      <h2 className="text-lg font-semibold">כל ההודעות</h2>
       {posts.length === 0 ? (
         <p className="text-muted">אין עדיין בקשות או הודעות למורה.</p>
       ) : (

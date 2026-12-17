@@ -57,7 +57,7 @@ async function Notes({
           <Link href={`${base}?month=${shift(month, -1)}`} className="text-mint hover:underline">
             → חודש קודם
           </Link>
-          <h2 className="text-2xl font-bold">
+          <h2 className="text-lg font-semibold">
             {cls.name} · {monthName(month)}
           </h2>
           {month < now ? (

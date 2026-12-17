@@ -5,10 +5,10 @@ import { sendPulse } from "@/app/actions";
 import type { PulseKind } from "@/lib/classroom";
 
 const TONES: Record<string, string> = {
-  got_it: "bg-indigo-50 text-indigo-800",
-  lost: "bg-indigo-50 text-indigo-800",
-  too_fast: "bg-indigo-50 text-indigo-800",
-  want_practice: "bg-indigo-50 text-indigo-800",
+  got_it: "bg-white text-paper",
+  lost: "bg-white text-paper",
+  too_fast: "bg-white text-paper",
+  want_practice: "bg-white text-paper",
 };
 
 type Option = { kind: PulseKind; label: string; emoji: string };
@@ -36,9 +36,9 @@ export function PulseButtons({ classId, options }: { classId: number; options: O
             key={o.kind}
             onClick={() => send(o)}
             disabled={pending || cooldown}
-            className={`flex flex-col items-center gap-1 border border-line p-4 text-lg font-bold transition hover:-translate-y-0.5 disabled:opacity-40 ${TONES[o.kind] ?? ""}`}
+            className={`flex flex-col items-center gap-1 border border-line p-3 text-sm font-semibold transition hover:border-mint disabled:opacity-40 ${TONES[o.kind] ?? ""}`}
           >
-            <span className="text-3xl" aria-hidden>
+            <span className="text-xl" aria-hidden>
               {o.emoji}
             </span>
             {o.label}

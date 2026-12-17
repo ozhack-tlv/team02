@@ -46,8 +46,8 @@ export async function NeedsOverview({ cls }: { cls: ClassRow }) {
               {counts.map((c) => (
                 <li key={c.need} className="flex items-center gap-3">
                   <span className="w-56 shrink-0">{NEED_LABELS[c.need]}</span>
-                  <div className="h-5 flex-1 overflow-hidden rounded-full bg-line">
-                    <div className="h-full rounded-full bg-mint" style={{ width: `${(c.count / top) * 100}%` }} />
+                  <div className="h-2 flex-1 overflow-hidden rounded-sm bg-line">
+                    <div className="h-full rounded-sm bg-mint" style={{ width: `${(c.count / top) * 100}%` }} />
                   </div>
                   <span className="w-8 shrink-0 text-end font-bold">{c.count}</span>
                 </li>
@@ -59,14 +59,14 @@ export async function NeedsOverview({ cls }: { cls: ClassRow }) {
 
       <section className="flex flex-col gap-3 border border-line p-6">
         <Label>אחרי השיעור</Label>
-        <h2 className="text-xl font-bold">איך התלמידים הרגישו שהלך השיעור</h2>
+        <h2 className="text-base font-semibold">איך התלמידים הרגישו שהלך השיעור</h2>
         {pulses.length === 0 ? (
           <p className="text-muted">עדיין אין תשובות.</p>
         ) : (
           <>
             <ul className="flex flex-wrap gap-2">
               {PULSE_KINDS.map((k) => (
-                <li key={k.kind} className="rounded-full bg-indigo-50 px-4 py-1.5 text-indigo-800">
+                <li key={k.kind} className="border border-line px-3 py-1 text-sm">
                   {k.emoji} {k.label} <b>{pulses.filter((p) => p.kind === k.kind).length}</b>
                 </li>
               ))}
@@ -103,7 +103,7 @@ export async function RequestsSection({ cls }: { cls: ClassRow }) {
   return (
       <section className="flex flex-col gap-4">
         <Label>בקשות</Label>
-        <h2 className="text-2xl font-bold">בקשות מהתלמידים ({open} פתוחות)</h2>
+        <h2 className="text-lg font-semibold">בקשות מהתלמידים ({open} פתוחות)</h2>
         {requests.length === 0 ? (
           <p className="text-muted">אין בקשות עדיין.</p>
         ) : (
@@ -162,7 +162,7 @@ export async function FeedbackMessages({ cls }: { cls: ClassRow }) {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-bold">ההודעות מהכיתה ({feedback.count})</h2>
+        <h2 className="text-base font-semibold">ההודעות מהכיתה ({feedback.count})</h2>
         {feedback.recent.length === 0 ? (
           <p className="text-muted">אין הודעות עדיין.</p>
         ) : (
@@ -172,7 +172,7 @@ export async function FeedbackMessages({ cls }: { cls: ClassRow }) {
                 {f.needs.length > 0 && (
                   <p className="flex flex-wrap gap-2">
                     {f.needs.map((n) => (
-                      <span key={n} className="rounded-full bg-ink px-3 py-1 text-sm text-mint">
+                      <span key={n} className="border border-line px-2 py-0.5 text-sm text-muted">
                         {NEED_LABELS[n] ?? n}
                       </span>
                     ))}

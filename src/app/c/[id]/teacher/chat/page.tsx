@@ -36,7 +36,7 @@ async function Inbox({ params }: { params: Promise<{ id: string }> }) {
     <>
       <TeacherHeader cls={cls} active="messages" />
       <AnnouncementsSection cls={cls} />
-      <h2 className="text-2xl font-bold">צ&apos;אט פרטי עם תלמידים</h2>
+      <h2 className="text-lg font-semibold">צ&apos;אט פרטי עם תלמידים</h2>
       {students.length > 0 && (
         <form action={openChatWith} className="flex flex-col gap-2 border border-line p-4 sm:flex-row sm:items-center">
           <input type="hidden" name="classId" value={cls.id} />

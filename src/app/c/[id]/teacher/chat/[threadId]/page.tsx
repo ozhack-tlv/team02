@@ -40,7 +40,7 @@ async function Thread({ params }: { params: Promise<{ id: string; threadId: stri
     <>
       <TeacherHeader cls={cls} active="messages" />
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">שיחה עם {thread.student_name}</h2>
+        <h2 className="text-lg font-semibold">שיחה עם {thread.student_name}</h2>
         <Link href={`/c/${cls.id}/teacher/chat`} className="text-sm text-dim hover:text-mint">
           → כל השיחות
         </Link>
