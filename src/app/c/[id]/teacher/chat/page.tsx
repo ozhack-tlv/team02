@@ -11,7 +11,7 @@ import { listThreads } from "@/lib/classroom";
 export default function TeacherChatListPage(props: PageProps<"/c/[id]/teacher/chat">) {
   return (
     <>
-      <TopBar path="/teacher/chat" />
+      <TopBar />
       <AutoRefresh seconds={5} />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
         <Suspense fallback={<Loading />}>
@@ -46,7 +46,7 @@ async function Inbox({ params }: { params: Promise<{ id: string }> }) {
                 {t.teacher_unread > 0 && (
                   <span className="bg-ember px-2 py-0.5 text-sm font-bold text-ink">{t.teacher_unread}</span>
                 )}
-                <span dir="ltr" className="font-mono text-sm text-dim">
+                <span dir="ltr" className="text-sm text-dim">
                   {time.format(new Date(t.last_message_at))}
                 </span>
               </Link>

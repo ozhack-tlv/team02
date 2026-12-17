@@ -1,24 +1,20 @@
 // Small shared UI pieces for the classroom app.
 
 export const btn =
-  "w-fit shrink-0 border border-mint px-5 py-2 font-bold text-mint transition hover:bg-mint hover:text-ink disabled:opacity-40";
+  "w-fit shrink-0 bg-mint px-5 py-2 font-bold text-ink shadow-sm transition hover:opacity-90 disabled:opacity-40";
 export const btnSmall =
-  "shrink-0 border border-line px-3 py-1 text-sm text-muted transition hover:border-mint hover:text-mint";
+  "shrink-0 border border-line bg-white px-3 py-1 text-sm text-muted transition hover:border-mint hover:text-mint";
 export const input =
-  "w-full border border-line bg-transparent px-3 py-2 text-paper placeholder:text-dim focus:border-mint focus:outline-none";
+  "w-full border border-line bg-white px-3 py-2 text-paper placeholder:text-dim focus:border-mint";
 
 export function Loading() {
-  return (
-    <p className="font-mono text-dim">
-      טוען<span className="cursor ms-1" aria-hidden />
-    </p>
-  );
+  return <p className="text-dim">טוען...</p>;
 }
 
 export function ErrorBox({ message }: { message: string }) {
   return (
-    <div className="border border-ember/50 p-4 font-mono text-sm text-ember">
-      <span dir="ltr">[ERROR]</span> <bdi>{message}</bdi>
+    <div className="border border-ember/50 p-4 text-sm text-ember">
+      <span className="font-bold">שגיאה:</span> <bdi>{message}</bdi>
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { feedbackSummary } from "@/lib/classroom";
 export default function FeedbackPage(props: PageProps<"/c/[id]/teacher/feedback">) {
   return (
     <>
-      <TopBar path="/teacher/feedback" />
+      <TopBar />
       <AutoRefresh seconds={10} />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-6 py-12">
         <Suspense fallback={<Loading />}>
@@ -32,7 +32,7 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
     <>
       <TeacherHeader cls={cls} active="feedback" />
       <section className="flex flex-col gap-4 border border-line p-6">
-        <Label>FEEDBACK</Label>
+        <Label>משוב</Label>
         <p className="text-2xl font-bold">
           {feedback.count ? (
             <>
@@ -54,7 +54,7 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
                 {f.comment ?? <span className="text-dim">ללא הערה</span>}
                 <span className="text-sm text-dim"> · אנונימי · {f.author_class ?? "?"}</span>
               </span>
-              <span dir="ltr" className="shrink-0 font-mono text-sm text-dim">
+              <span dir="ltr" className="shrink-0 text-sm text-dim">
                 {time.format(new Date(f.created_at))}
               </span>
             </li>

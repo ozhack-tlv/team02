@@ -14,7 +14,7 @@ import { sendStudentMessage } from "@/app/actions";
 export default function StudentChatPage(props: PageProps<"/c/[id]/chat">) {
   return (
     <>
-      <TopBar path="/chat" />
+      <TopBar />
       <AutoRefresh seconds={4} />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-12">
         <Suspense fallback={<Loading />}>
@@ -36,7 +36,7 @@ async function StudentChat({ params }: { params: Promise<{ id: string }> }) {
   const header = (
     <section className="flex flex-col gap-2">
       <Link href={`/c/${cls.id}`} className="text-sm text-dim hover:text-mint">→ חזרה לדף הכיתה</Link>
-      <Label>PRIVATE CHAT</Label>
+      <Label>צ&apos;אט פרטי</Label>
       <h1 className="text-3xl font-bold">צ&apos;אט עם {cls.teacher_name}</h1>
       <p className="text-muted">השיחה פרטית: רק אתם והמורה רואים אותה.</p>
     </section>

@@ -19,10 +19,9 @@ export default function Landing() {
       <TopBar />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-14 px-6 py-14">
         <section className="flex flex-col gap-5">
-          <Label>CLASS VOICE</Label>
           <h1 className="text-5xl font-bold leading-tight sm:text-6xl">
             קול הכיתה
-            <span className="cursor ms-2" aria-hidden />
+
           </h1>
           <p className="max-w-2xl text-xl text-muted">
             מורים ותלמידים, סוף סוף מדברים. תלמידים אומרים מה הם צריכים, המורה מבין מה קורה בכיתה ועונה,
@@ -35,7 +34,7 @@ export default function Landing() {
         </Suspense>
 
         <section className="flex flex-col gap-5">
-          <Label>WHAT YOU GET</Label>
+          <Label>מה יש באתר</Label>
           <ul className="grid gap-4 sm:grid-cols-2">
             {FEATURES.map((f) => (
               <li key={f.title} className="flex flex-col gap-2 border border-line p-5">

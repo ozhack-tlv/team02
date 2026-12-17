@@ -15,7 +15,7 @@ import { meToo } from "@/app/actions";
 export default function StudentPage(props: PageProps<"/c/[id]">) {
   return (
     <>
-      <TopBar path="/class" />
+      <TopBar />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-12">
         <Suspense fallback={<Loading />}>
           <StudentView params={props.params} />
@@ -45,13 +45,13 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <Label>LIVE</Label>
+        <Label>עכשיו בשיעור</Label>
         <h2 className="text-2xl font-bold">איך אתם מרגישים עכשיו?</h2>
         <PulseButtons classId={cls.id} options={PULSE_KINDS} />
       </section>
 
       <section className="flex flex-col gap-4">
-        <Label>REQUESTS</Label>
+        <Label>בקשות</Label>
         <h2 className="text-2xl font-bold">מה הייתם רוצים מהמורה?</h2>
         <RequestForm classId={cls.id} />
 
@@ -85,7 +85,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-4 border border-line p-6">
-        <Label>FEEDBACK</Label>
+        <Label>משוב</Label>
         <h2 className="text-2xl font-bold">איך היה השיעור?</h2>
         <FeedbackForm classId={cls.id} alreadySent={sentToday} />
       </section>

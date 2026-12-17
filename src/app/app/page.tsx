@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Label, TopBar } from "@/components/Brand";
+import { TopBar } from "@/components/Brand";
 import { ErrorBox, Loading, btn, input } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
 import { listClasses } from "@/lib/classroom";
@@ -11,10 +11,9 @@ import { createClass } from "../actions";
 export default function Dashboard() {
   return (
     <>
-      <TopBar path="/app" />
+      <TopBar />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-12">
         <section className="flex flex-col gap-2">
-          <Label>DASHBOARD</Label>
           <h1 className="text-4xl font-bold">הכיתות</h1>
         </section>
 

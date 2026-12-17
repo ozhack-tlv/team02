@@ -14,7 +14,7 @@ import { sendTeacherMessage } from "@/app/actions";
 export default function TeacherThreadPage(props: PageProps<"/c/[id]/teacher/chat/[threadId]">) {
   return (
     <>
-      <TopBar path="/teacher/chat" />
+      <TopBar />
       <AutoRefresh seconds={4} />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-12">
         <Suspense fallback={<Loading />}>

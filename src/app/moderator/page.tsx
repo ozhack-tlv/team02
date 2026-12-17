@@ -12,7 +12,7 @@ import { listModeratedPosts } from "@/lib/classroom";
 export default function ModeratorPage() {
   return (
     <>
-      <TopBar path="/moderator" />
+      <TopBar />
       <AutoRefresh seconds={15} />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-8 px-6 py-12">
         <Suspense fallback={<Loading />}>
@@ -43,7 +43,7 @@ async function ModeratorView() {
   return (
     <>
       <section className="flex flex-col gap-2">
-        <Label>MODERATOR</Label>
+        <Label>מודרטור</Label>
         <h1 className="text-4xl font-bold">פאנל מודרטור</h1>
         <p className="text-muted">
           כאן רואים מי באמת כתב כל בקשה ומשוב, גם כשהם נשלחו בעילום שם. השתמשו בזה רק כדי לטפל בבריונות והטרדה.

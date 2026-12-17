@@ -2,34 +2,20 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/components/UserMenu";
 
-// Shared <OZ/> HACK look: the top bar with the logo and the terminal prompt.
-// Claude can replace this with the team's own branding.
-
-// The wordmark inline in a sentence (keeps "<OZ/> HACK" in order inside Hebrew text)
-export function Wordmark() {
-  return (
-    <bdi dir="ltr" className="font-mono font-bold text-paper">
-      <span className="text-mint">&lt;</span>OZ<span className="text-mint">/&gt;</span> HACK
-    </bdi>
-  );
-}
+// Shared look: a clean top bar with the site name and the signed-in user.
 
 export function Logo() {
   return (
-    <Link href="/" dir="ltr" className="font-mono text-xl font-bold tracking-tight">
-      <span className="text-mint">&lt;</span>OZ<span className="text-mint">/&gt;</span>{" "}
-      HACK
+    <Link href="/" className="text-xl font-bold tracking-tight text-paper">
+      קול הכיתה
     </Link>
   );
 }
 
-export function TopBar({ path = "" }: { path?: string }) {
+export function TopBar() {
   return (
-    <header className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+    <header className="flex items-center justify-between gap-4 border-b border-line bg-white px-6 py-4">
       <Logo />
-      <p dir="ltr" className="hidden font-mono text-sm text-dim md:block">
-        ~/amos-oz/cs{path} $ npm run dev
-      </p>
       <Suspense fallback={null}>
         <UserMenu />
       </Suspense>
@@ -37,14 +23,7 @@ export function TopBar({ path = "" }: { path?: string }) {
   );
 }
 
-// A "// comment"-style section label, like on ozhack.dev
+// A small section label above a heading.
 export function Label({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="font-mono text-sm tracking-[0.25em] text-mint">
-      <span dir="ltr" className="inline-block">
-        {"// "}
-        {children}
-      </span>
-    </p>
-  );
+  return <p className="text-sm font-bold text-mint">{children}</p>;
 }

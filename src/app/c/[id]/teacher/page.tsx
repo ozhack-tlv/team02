@@ -16,7 +16,7 @@ import { replyRequest, resetPulse, toggleDone } from "@/app/actions";
 export default function TeacherPage(props: PageProps<"/c/[id]/teacher">) {
   return (
     <>
-      <TopBar path="/teacher" />
+      <TopBar />
       <AutoRefresh seconds={5} />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-6 py-12">
         <Suspense fallback={<Loading />}>
@@ -42,7 +42,7 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
 
       <section className="flex flex-col gap-4 border border-line p-6">
         <div className="flex items-center justify-between gap-3">
-          <Label>LIVE METER</Label>
+          <Label>מד הבנה חי</Label>
           <form action={resetPulse}>
             <input type="hidden" name="classId" value={cls.id} />
             <button className={btnSmall}>איפוס (נושא חדש)</button>
@@ -66,7 +66,7 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <span className="w-10 shrink-0 text-end font-mono">{n}</span>
+                <span className="w-10 shrink-0 text-end">{n}</span>
               </li>
             );
           })}
@@ -74,7 +74,7 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
       </section>
 
       <section className="flex flex-col gap-4">
-        <Label>REQUESTS</Label>
+        <Label>בקשות</Label>
         <h2 className="text-2xl font-bold">בקשות מהתלמידים ({open} פתוחות)</h2>
         {requests.length === 0 ? (
           <p className="text-muted">אין בקשות עדיין.</p>
