@@ -1,10 +1,19 @@
 import { PULSE_KINDS, feedbackSummary, listAnnouncements, listPulses, listRequests, reportedKeys, topNeedToday, type ClassRow } from "@/lib/classroom";
 import { Label } from "@/components/Brand";
+import { TeacherAnnouncements } from "@/components/TeacherAnnouncements";
 import { authorLabel, btn, btnSmall, input, time } from "@/components/ui";
 import { NEEDS, NEED_LABELS } from "@/lib/needs";
-import { deleteAnnouncement, postAnnouncement, replyRequest, reportPost, toggleDone } from "@/app/actions";
+import { postAnnouncement, replyRequest, reportPost, toggleDone } from "@/app/actions";
 
 // Sections shared by the merged teacher pages (the board, and messages). Server components.
+
+// The same highlighter colours the students tap with.
+const PULSE_TONES: Record<string, string> = {
+  got_it: "bg-[#c9f2c7]",
+  lost: "bg-[#ffe89a]",
+  too_fast: "bg-[#cde4ff]",
+  want_practice: "bg-[#ffd1dc]",
+};
 
 const dateTime = new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
 
@@ -17,7 +26,7 @@ export async function NeedsOverview({ cls }: { cls: ClassRow }) {
   return (
     <>
       {topToday && NEED_LABELS[topToday.need] && (
-        <section className="flex flex-col gap-3 border border-mint/40 p-6">
+        <section className="flex flex-col gap-3 border border-line p-6">
           <Label>תגובה לכיתה</Label>
           <p className="text-lg">
             היום הכי הרבה תלמידים ביקשו: <b>{NEED_LABELS[topToday.need]}</b> ({topToday.count})
@@ -45,11 +54,14 @@ export async function NeedsOverview({ cls }: { cls: ClassRow }) {
             <ul className="flex flex-col gap-3">
               {counts.map((c) => (
                 <li key={c.need} className="flex items-center gap-3">
-                  <span className="w-56 shrink-0">{NEED_LABELS[c.need]}</span>
-                  <div className="h-2 flex-1 overflow-hidden rounded-sm bg-line">
-                    <div className="h-full rounded-sm bg-mint" style={{ width: `${(c.count / top) * 100}%` }} />
+                  <span className={`w-56 shrink-0 ${c.count === top ? "font-semibold" : ""}`}>{NEED_LABELS[c.need]}</span>
+                  <div className="h-2.5 flex-1 overflow-hidden bg-wash">
+                    <div
+                      className="h-full bg-mint"
+                      style={{ width: `${(c.count / top) * 100}%`, opacity: 0.45 + 0.55 * (c.count / top) }}
+                    />
                   </div>
-                  <span className="w-8 shrink-0 text-end font-bold">{c.count}</span>
+                  <span className="w-8 shrink-0 text-end font-semibold text-mint">{c.count}</span>
                 </li>
               ))}
             </ul>
@@ -66,7 +78,7 @@ export async function NeedsOverview({ cls }: { cls: ClassRow }) {
           <>
             <ul className="flex flex-wrap gap-2">
               {PULSE_KINDS.map((k) => (
-                <li key={k.kind} className="border border-line px-3 py-1 text-sm">
+                <li key={k.kind} className={`px-3 py-1 text-sm ${PULSE_TONES[k.kind] ?? "bg-wash"}`}>
                   {k.emoji} {k.label} <b>{pulses.filter((p) => p.kind === k.kind).length}</b>
                 </li>
               ))}
@@ -109,7 +121,12 @@ export async function RequestsSection({ cls }: { cls: ClassRow }) {
         ) : (
           <ul className="flex flex-col gap-3">
             {requests.map((r) => (
-              <li key={r.id} className={`flex flex-col gap-3 border border-line p-4 ${r.done ? "opacity-50" : ""}`}>
+              <li
+                key={r.id}
+                className={`flex flex-col gap-3 border border-line border-s-2 p-4 ${
+                  r.done ? "border-s-line opacity-60" : "border-s-mark"
+                }`}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <p className="leading-7">
                     {r.text}
@@ -117,7 +134,9 @@ export async function RequestsSection({ cls }: { cls: ClassRow }) {
                       {" "}· {authorLabel(r.author, r.author_class)} · {time.format(new Date(r.created_at))}
                     </span>
                   </p>
-                  <span className="shrink-0 text-sm text-mint">🙋 גם אני {r.me_too}</span>
+                  <span className="shrink-0 bg-mark px-2.5 py-0.5 text-sm font-semibold text-paper">
+                    🙋 גם אני {r.me_too}
+                  </span>
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <form action={replyRequest} className="flex flex-1 gap-2">
@@ -133,7 +152,7 @@ export async function RequestsSection({ cls }: { cls: ClassRow }) {
                     <button className={btnSmall}>{r.reply ? "עדכון" : "תשובה"}</button>
                   </form>
                   {reported.has(`request:${r.id}`) ? (
-                    <span className="self-center text-sm text-ember">⚠ דווח למודרטור</span>
+                    <span className="self-center bg-wash px-2.5 py-0.5 text-sm text-ember">⚠ דווח למודרטור</span>
                   ) : (
                     <form action={reportPost}>
                       <input type="hidden" name="classId" value={cls.id} />
@@ -172,7 +191,7 @@ export async function FeedbackMessages({ cls }: { cls: ClassRow }) {
                 {f.needs.length > 0 && (
                   <p className="flex flex-wrap gap-2">
                     {f.needs.map((n) => (
-                      <span key={n} className="border border-line px-2 py-0.5 text-sm text-muted">
+                      <span key={n} className="bg-wash px-2.5 py-0.5 text-sm text-mint">
                         {NEED_LABELS[n] ?? n}
                       </span>
                     ))}
@@ -184,7 +203,7 @@ export async function FeedbackMessages({ cls }: { cls: ClassRow }) {
                     מתלמיד/ה מכיתה {f.author_class ?? "?"} · <span dir="ltr">{time.format(new Date(f.created_at))}</span>
                   </span>
                   {reported.has(`feedback:${f.id}`) ? (
-                    <span className="text-ember">⚠ דווח למודרטור</span>
+                    <span className="bg-wash px-2.5 py-0.5 text-ember">⚠ דווח למודרטור</span>
                   ) : (
                     <form action={reportPost}>
                       <input type="hidden" name="classId" value={cls.id} />
@@ -217,27 +236,7 @@ export async function AnnouncementsSection({ cls }: { cls: ClassRow }) {
         <textarea name="text" required rows={3} maxLength={500} className={input} placeholder="למשל: מחר יש בוחן קצר על פרק 3" />
         <button className={btn}>פרסום לכיתה</button>
       </form>
-      {items.length === 0 ? (
-        <p className="text-muted">עדיין לא פרסמתם הודעות.</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((a) => (
-            <li key={a.id} className="flex items-start gap-3 border border-line p-4">
-              <div className="flex-1">
-                <p className="whitespace-pre-wrap">{a.text}</p>
-                <p className="text-sm text-dim">
-                  {dateTime.format(new Date(a.created_at))} · 👁 {a.views} {a.views === 1 ? "תלמיד ראה" : "תלמידים ראו"}
-                </p>
-              </div>
-              <form action={deleteAnnouncement}>
-                <input type="hidden" name="classId" value={cls.id} />
-                <input type="hidden" name="id" value={a.id} />
-                <button className={btnSmall}>מחיקה</button>
-              </form>
-            </li>
-          ))}
-        </ul>
-      )}
+      <TeacherAnnouncements classId={cls.id} items={items} />
     </section>
   );
 }

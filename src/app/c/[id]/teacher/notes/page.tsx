@@ -78,7 +78,7 @@ async function Notes({
             defaultValue={body}
             rows={12}
             maxLength={10000}
-            className={input}
+            className={`${input} leading-[1.75rem]`}
             placeholder="רעיונות, מה ללמד בשיעור הבא, תזכורות..."
           />
           <button className={btn}>שמירה</button>

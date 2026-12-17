@@ -6,7 +6,7 @@ import { UserMenu } from "@/components/UserMenu";
 
 export function Logo() {
   return (
-    <Link href="/" className="text-lg font-semibold tracking-tight text-paper">
+    <Link href="/" className="font-display text-xl font-bold text-paper">
       קול הכיתה
     </Link>
   );
@@ -26,6 +26,9 @@ export function TopBar() {
 // A small section label above a heading.
 export function Label({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-xs font-semibold tracking-wide text-dim">{children}</p>
+    <h2 className="flex items-center gap-2 font-display text-base font-bold text-paper">
+      <span aria-hidden className="h-px w-4 bg-paper" />
+      {children}
+    </h2>
   );
 }

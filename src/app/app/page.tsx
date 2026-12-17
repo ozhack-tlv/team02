@@ -87,7 +87,10 @@ async function HomeContent() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {classes.map((c) => (
               <li key={c.id}>
-                <Link href={`/c/${c.id}`} className="block border border-line p-4 transition hover:border-mint">
+                <Link
+                  href={c.owner_id === me.id ? `/c/${c.id}/teacher` : `/c/${c.id}`}
+                  className="block border border-line p-4 transition hover:border-mint"
+                >
                   <p className="text-lg font-bold">{c.name}</p>
                   <p className="text-sm text-muted">{c.teacher_name}</p>
                 </Link>

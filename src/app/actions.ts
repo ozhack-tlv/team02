@@ -5,28 +5,42 @@ import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 import { MONTH_RE, getThread, getThreadForUser, hasFeedbackToday, markThreadRead, parseId, type PulseKind } from "@/lib/classroom";
 import { getModerator, ownsClass, requireMe } from "@/lib/auth";
-import { isDisrespectful } from "@/lib/respect";
+import { classify } from "@/lib/respect";
 import { NEED_LABELS, isNeedKey } from "@/lib/needs";
 
 function text(formData: FormData, key: string, max: number): string {
   return String(formData.get(key) ?? "").trim().slice(0, max);
 }
 
-const BLOCK_SECONDS = 60;
+// A threat or an insult aimed at a teacher costs a day of writing, and the moderator is told.
+const BLOCK_SECONDS = 24 * 60 * 60;
+
+function waitText(seconds: number): string {
+  if (seconds > 3600) return `בעוד ${Math.ceil(seconds / 3600)} שעות`;
+  if (seconds > 60) return `בעוד ${Math.ceil(seconds / 60)} דקות`;
+  return `בעוד ${seconds} שניות`;
+}
 
 // Students only: refuse while blocked; a disrespectful text is not saved and blocks writing for a minute.
 // Returns a message for the student, or null when the text may be saved.
-async function guardWrite(me: { id: string; role: string }, ...texts: string[]): Promise<string | null> {
+async function guardWrite(me: { id: string; role: string }, classId: number | null, ...texts: string[]): Promise<string | null> {
   if (me.role !== "student") return null;
   const blocked = await sql`
     select ceil(extract(epoch from (until - now())))::int as left from write_blocks
     where user_id = ${me.id} and until > now()`;
-  if (blocked[0]) return `אי אפשר לכתוב כרגע. אפשר שוב בעוד ${blocked[0].left} שניות`;
-  if (isDisrespectful(...texts)) {
+  if (blocked[0]) return `אי אפשר לכתוב כרגע. אפשר שוב ${waitText(blocked[0].left as number)}`;
+  const offence = classify(...texts);
+  if (offence) {
     await sql`
       insert into write_blocks (user_id, until) values (${me.id}, now() + make_interval(secs => ${BLOCK_SECONDS}))
       on conflict (user_id) do update set until = excluded.until`;
-    return "ההודעה נמחקה כי היא לא מכבדת. אפשר לכתוב שוב בעוד דקה. כתבו בצורה מכבדת, ככה המורה יוכל לעזור 🙂";
+    await sql`
+      insert into flagged_messages (user_id, class_id, kind, text)
+      values (${me.id}, ${classId}, ${offence}, ${texts.filter(Boolean).join(" ").slice(0, 500)})`;
+    revalidatePath("/moderator");
+    return offence === "threat"
+      ? "ההודעה לא נשלחה. יש בה איום, והיא הועברה למודרטור של בית הספר. אי אפשר לכתוב באתר ביממה הקרובה."
+      : "ההודעה לא נשלחה כי היא לא מכבדת. היא הועברה למודרטור, ואי אפשר לכתוב באתר ביממה הקרובה.";
   }
   return null;
 }
@@ -53,7 +67,8 @@ export async function addRequest(formData: FormData): Promise<{ ok: boolean; mes
   const author = text(formData, "author", 80) || null;
   const authorClass = text(formData, "authorClass", 20) || null;
   if (!classId || !body) return { ok: false, message: "חסר טקסט" };
-  const blockedMsg = await guardWrite(me, body, author ?? "");
+  if (me.role !== "student") return { ok: false, message: "רק תלמידים שולחים בקשות" };
+  const blockedMsg = await guardWrite(me, classId, body, author ?? "");
   if (blockedMsg) return { ok: false, message: blockedMsg };
   // Anonymous means no name - but then the class is required. The real user is kept for the moderator.
   if (!author && !authorClass) return { ok: false, message: "כדי לשלוח בעילום שם צריך לכתוב את הכיתה שלכם" };
@@ -65,7 +80,8 @@ export async function addRequest(formData: FormData): Promise<{ ok: boolean; mes
 }
 
 export async function meToo(formData: FormData) {
-  await requireMe();
+  const me = await requireMe();
+  if (me.role !== "student") return;
   const classId = parseId(String(formData.get("classId")));
   const id = parseId(String(formData.get("id")));
   if (!classId || !id) return;
@@ -97,7 +113,8 @@ export async function toggleDone(formData: FormData) {
 const KINDS: PulseKind[] = ["got_it", "lost", "too_fast", "want_practice"];
 
 export async function sendPulse(classId: number, kind: PulseKind) {
-  await requireMe();
+  const me = await requireMe();
+  if (me.role !== "student") return;
   if (!parseId(String(classId)) || !KINDS.includes(kind)) return;
   await sql`insert into pulses (class_id, kind) values (${classId}, ${kind})`;
   revalidatePath(`/c/${classId}/teacher`);
@@ -125,7 +142,8 @@ export async function addFeedback(formData: FormData): Promise<{ ok: boolean; me
   const extra = text(formData, "comment", 300);
   const comment = (otherText ? `אחר: ${otherText}${extra ? ` | ${extra}` : ""}` : extra).slice(0, 460) || null;
   if (!classId) return { ok: false, message: "משהו השתבש" };
-  const blockedMsg = await guardWrite(me, comment ?? "");
+  if (me.role !== "student") return { ok: false, message: "רק תלמידים שולחים משוב" };
+  const blockedMsg = await guardWrite(me, classId, comment ?? "");
   if (blockedMsg) return { ok: false, message: blockedMsg };
   if (!needs.length && !comment) return { ok: false, message: "בחרו לפחות דבר אחד שיעזור לכם, או כתבו כמה מילים" };
   if (!authorClass) return { ok: false, message: "זה אנונימי, ולכן צריך לכתוב את הכיתה שלכם" };
@@ -152,16 +170,19 @@ export async function sendStudentMessage(formData: FormData): Promise<string | n
   const classId = parseId(String(formData.get("classId")));
   const body = text(formData, "text", 500);
   if (!classId || !body) return null;
-  const blockedMsg = await guardWrite(me, body);
+  const blockedMsg = await guardWrite(me, classId, body);
   if (blockedMsg) return blockedMsg;
 
-  let thread = await getThreadForUser(classId, me.id);
+  // "anon" means the teacher sees the class instead of a name; the real name stays in the row
+  // so the moderator can still trace bullying.
+  const anonymous = String(formData.get("anon") ?? "") === "1";
+  let thread = await getThreadForUser(classId, me.id, anonymous);
   if (!thread) {
     await sql`
-      insert into chat_threads (class_id, student_name, user_id)
-      select ${classId}, ${me.name}, ${me.id} where exists (select 1 from classes where id = ${classId})
-      on conflict (class_id, user_id) do nothing`;
-    thread = await getThreadForUser(classId, me.id);
+      insert into chat_threads (class_id, student_name, user_id, anonymous)
+      select ${classId}, ${me.name}, ${me.id}, ${anonymous} where exists (select 1 from classes where id = ${classId})
+      on conflict (class_id, user_id, anonymous) do nothing`;
+    thread = await getThreadForUser(classId, me.id, anonymous);
   }
   if (!thread) return null;
   await sql`insert into chat_messages (thread_id, from_teacher, text) values (${thread.id}, false, ${body})`;
@@ -190,6 +211,26 @@ export async function reportPost(formData: FormData) {
 }
 
 // Moderator: close a report, optionally deleting the reported message too.
+// Moderator: keep the student blocked for longer, lift the block, or close the case.
+export async function actOnFlagged(formData: FormData) {
+  await requireMe();
+  if (!(await getModerator())) return;
+  const id = parseId(String(formData.get("id")));
+  const action = String(formData.get("action"));
+  if (!id) return;
+  const rows = await sql`select user_id from flagged_messages where id = ${id}`;
+  const userId = rows[0]?.user_id as string | undefined;
+  if (!userId) return;
+  if (action === "week") {
+    await sql`
+      insert into write_blocks (user_id, until) values (${userId}, now() + interval '7 days')
+      on conflict (user_id) do update set until = excluded.until`;
+  }
+  if (action === "unblock") await sql`delete from write_blocks where user_id = ${userId}`;
+  await sql`update flagged_messages set resolved = true where id = ${id}`;
+  revalidatePath("/moderator");
+}
+
 export async function resolveReport(formData: FormData) {
   await requireMe();
   if (!(await getModerator())) return;
@@ -215,8 +256,9 @@ export async function openChatWith(formData: FormData) {
   const student = await sql`select name from profiles where user_id = ${studentId} and role = 'student'`;
   if (!student[0]) return;
   await sql`
-    insert into chat_threads (class_id, student_name, user_id) values (${classId}, ${student[0].name as string}, ${studentId})
-    on conflict (class_id, user_id) do nothing`;
+    insert into chat_threads (class_id, student_name, user_id, anonymous)
+    values (${classId}, ${student[0].name as string}, ${studentId}, false)
+    on conflict (class_id, user_id, anonymous) do nothing`;
   const thread = await getThreadForUser(classId, studentId);
   if (!thread) return;
   revalidatePath(`/c/${classId}`, "layout");

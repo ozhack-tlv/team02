@@ -1,17 +1,26 @@
-// A simple keyword check for disrespectful messages. It is not AI: it catches common insults only.
-const BAD_WORDS = [
-  "זונה", "שרמוטה", "מניאק", "אידיוט", "מפגר", "מטומטם", "דביל", "חרא", "זבל", "מגעיל", "עלוב",
-  "תזדיין", "קוס", "זין", "בן זונה", "תמות", "מכוער", "טיפש", "אפס", "מניאקית", "פרייר",
+// A keyword check for messages that must not reach a teacher. It is not AI: it catches
+// common Hebrew insults and threats only, so it can miss things a person would catch.
+
+const THREATS = [
+  "אהרוג", "ארצח", "אשרוף", "אשבור לך", "אדפוק אותך", "אפגע בך", "אחכה לך", "תחטוף",
+  "להרוג אותך", "לרצוח אותך", "לשבור לך", "אני יודע איפה אתה גר", "אני יודעת איפה את גרה",
+  "תיזהר", "תיזהרי", "את מתה", "אתה מת", "תמות", "שתמות",
 ];
-// Words this short must match exactly, longer ones also match with a suffix (e.g. plural).
+
+const INSULTS = [
+  "זונה", "שרמוטה", "מניאק", "מניאקית", "אידיוט", "מפגר", "מטומטם", "דביל", "חרא", "זבל",
+  "מגעיל", "עלוב", "תזדיין", "קוס", "זין", "בן זונה", "מכוער", "טיפש", "אפס", "פרייר",
+];
+
+// Words this short must match exactly; longer ones also match with a suffix (e.g. plural).
 const SHORT = 3;
 const PREFIX = /^[והבכלמש]{0,2}/;
 
-export function isDisrespectful(...texts: (string | null | undefined)[]): boolean {
+function hits(texts: (string | null | undefined)[], words: string[]): boolean {
   const joined = texts.filter(Boolean).join(" ").toLowerCase();
   if (!joined) return false;
   const tokens = joined.replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter(Boolean);
-  const hit = (token: string, word: string) => {
+  const match = (token: string, word: string) => {
     const stripped = token.replace(PREFIX, "");
     for (const t of [token, stripped]) {
       if (t === word) return true;
@@ -19,12 +28,21 @@ export function isDisrespectful(...texts: (string | null | undefined)[]): boolea
     }
     return false;
   };
-  for (const word of BAD_WORDS) {
+  for (const word of words) {
     if (word.includes(" ")) {
       if (joined.includes(word)) return true;
-    } else if (tokens.some((t) => hit(t, word))) {
+    } else if (tokens.some((t) => match(t, word))) {
       return true;
     }
   }
   return false;
+}
+
+export type Offence = "threat" | "disrespect";
+
+// A threat outranks an insult: the moderator sees which it was.
+export function classify(...texts: (string | null | undefined)[]): Offence | null {
+  if (hits(texts, THREATS)) return "threat";
+  if (hits(texts, INSULTS)) return "disrespect";
+  return null;
 }

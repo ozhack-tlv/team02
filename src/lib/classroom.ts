@@ -107,6 +107,8 @@ export async function feedbackSummary(classId: number) {
 // ----- Private chat -----
 
 export type ThreadRow = {
+  anonymous: boolean;
+  student_class: string | null;
   id: number;
   student_name: string;
   teacher_unread: number;
@@ -115,10 +117,19 @@ export type ThreadRow = {
 };
 export type MessageRow = { id: number; from_teacher: boolean; text: string; created_at: string };
 
-export async function getThreadForUser(classId: number, userId: string) {
+// Each student has up to two threads per class: a named one and an anonymous one.
+export async function getThreadForUser(classId: number, userId: string, anonymous = false) {
   const rows = await sql`
-    select id, student_name from chat_threads where class_id = ${classId} and user_id = ${userId}`;
+    select id, student_name from chat_threads
+    where class_id = ${classId} and user_id = ${userId} and anonymous = ${anonymous}`;
   return (rows[0] as { id: number; student_name: string }) ?? null;
+}
+
+// Has this student written to the teacher at all in this class? (either thread)
+export async function hasAnyThread(classId: number, userId: string): Promise<boolean> {
+  const rows = await sql`
+    select 1 from chat_threads where class_id = ${classId} and user_id = ${userId} limit 1`;
+  return rows.length > 0;
 }
 
 // Students this class has no private conversation with yet (the teacher can open one).
@@ -126,22 +137,31 @@ export async function listStudentsWithoutThread(classId: number): Promise<{ user
   const rows = await sql`
     select p.user_id, p.name, p.class from profiles p
     where p.role = 'student'
-      and not exists (select 1 from chat_threads t where t.class_id = ${classId} and t.user_id = p.user_id)
+      and not exists (select 1 from chat_threads t where t.class_id = ${classId} and t.user_id = p.user_id and not t.anonymous)
     order by p.name`;
   return rows as { user_id: string; name: string; class: string | null }[];
 }
 
 export async function getThread(classId: number, threadId: number) {
   const rows = await sql`
-    select id, student_name from chat_threads where class_id = ${classId} and id = ${threadId}`;
-  return (rows[0] as { id: number; student_name: string }) ?? null;
+    select t.id, t.student_name, t.anonymous, p.class as student_class
+    from chat_threads t left join profiles p on p.user_id = t.user_id
+    where t.class_id = ${classId} and t.id = ${threadId}`;
+  return (rows[0] as { id: number; student_name: string; anonymous: boolean; student_class: string | null }) ?? null;
+}
+
+// What the teacher is allowed to see as the name of a conversation.
+export function threadLabel(t: { anonymous: boolean; student_name: string; student_class: string | null }): string {
+  if (!t.anonymous) return t.student_name;
+  return t.student_class ? `תלמיד/ה אנונימי/ת · ${t.student_class}` : "תלמיד/ה אנונימי/ת";
 }
 
 export async function listThreads(classId: number): Promise<ThreadRow[]> {
   const rows = await sql`
-    select t.id, t.student_name, t.teacher_unread, t.last_message_at,
+    select t.id, t.student_name, t.anonymous, p.class as student_class, t.teacher_unread, t.last_message_at,
       (select m.text from chat_messages m where m.thread_id = t.id order by m.created_at desc limit 1) as last_text
     from chat_threads t
+    left join profiles p on p.user_id = t.user_id
     where t.class_id = ${classId}
     order by t.last_message_at desc`;
   return rows as ThreadRow[];
@@ -243,6 +263,30 @@ export async function listOpenReports(): Promise<ReportRow[]> {
     left join profiles t on t.user_id = rp.reporter_id
     where not rp.resolved order by rp.created_at desc limit 100`;
   return rows as ReportRow[];
+}
+
+export type FlaggedRow = {
+  id: number;
+  kind: "threat" | "disrespect";
+  text: string;
+  created_at: string;
+  name: string | null;
+  user_class: string | null;
+  class_name: string | null;
+  blocked_until: string | null;
+};
+
+// Messages the respect filter stopped, for the moderator.
+export async function listFlagged(): Promise<FlaggedRow[]> {
+  const rows = await sql`
+    select f.id, f.kind, f.text, f.created_at, p.name, p.class as user_class, c.name as class_name,
+      (select w.until from write_blocks w where w.user_id = f.user_id and w.until > now()) as blocked_until
+    from flagged_messages f
+    left join profiles p on p.user_id = f.user_id
+    left join classes c on c.id = f.class_id
+    where not f.resolved
+    order by f.created_at desc limit 100`;
+  return rows as FlaggedRow[];
 }
 
 export type AnnouncementRow = { id: number; text: string; created_at: string; this_week: boolean; views: number };

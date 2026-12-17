@@ -3,10 +3,10 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Label, TopBar } from "@/components/Brand";
-import { Loading, authorLabel, time } from "@/components/ui";
+import { Loading, authorLabel, dayTime, time } from "@/components/ui";
 import { getModerator, requireMe } from "@/lib/auth";
-import { listModeratedPosts, listOpenReports } from "@/lib/classroom";
-import { resolveReport } from "@/app/actions";
+import { listFlagged, listModeratedPosts, listOpenReports } from "@/lib/classroom";
+import { actOnFlagged, resolveReport } from "@/app/actions";
 import { btnSmall } from "@/components/ui";
 import { NEED_LABELS } from "@/lib/needs";
 
@@ -41,7 +41,7 @@ async function ModeratorView() {
       </section>
     );
   }
-  const [posts, reports] = await Promise.all([listModeratedPosts(), listOpenReports()]);
+  const [posts, reports, flagged] = await Promise.all([listModeratedPosts(), listOpenReports(), listFlagged()]);
 
   return (
     <>
@@ -51,6 +51,57 @@ async function ModeratorView() {
         <p className="text-muted">
           כאן רואים מי באמת כתב כל בקשה והודעה למורה, גם כשהן נשלחו בעילום שם. השתמשו בזה רק כדי לטפל בבריונות והטרדה.
         </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">הודעות שנחסמו אוטומטית ({flagged.length})</h2>
+        {flagged.length === 0 ? (
+          <p className="text-muted">אין הודעות שנחסמו. המסנן חוסם ליממה כל איום או ניסוח לא מכבד.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {flagged.map((f) => {
+              const blocked = f.blocked_until ? new Date(f.blocked_until) : null;
+              return (
+                <li key={f.id} className="flex flex-col gap-2 border border-ember/60 p-4">
+                  <p className="text-sm text-dim">
+                    {f.kind === "threat" ? "איום" : "ניסוח לא מכבד"} · {f.class_name ?? "ללא כיתה"} ·{" "}
+                    <span dir="ltr">{dayTime.format(new Date(f.created_at))}</span>
+                  </p>
+                  <p className="leading-7">{f.text}</p>
+                  <p className="text-sm">
+                    <span className="font-bold text-ember">מי כתב: {f.name ?? "לא ידוע"}</span>
+                    {f.user_class ? ` · כיתה ${f.user_class}` : ""}
+                    {" · "}
+                    {blocked && blocked > new Date() ? (
+                      <span className="text-muted">
+                        חסום לכתיבה עד <span dir="ltr">{dayTime.format(blocked)}</span>
+                      </span>
+                    ) : (
+                      <span className="text-muted">לא חסום כרגע</span>
+                    )}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <form action={actOnFlagged}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <input type="hidden" name="action" value="week" />
+                      <button className={btnSmall}>לחסום לשבוע</button>
+                    </form>
+                    <form action={actOnFlagged}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <input type="hidden" name="action" value="unblock" />
+                      <button className={btnSmall}>לשחרר את החסימה</button>
+                    </form>
+                    <form action={actOnFlagged}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <input type="hidden" name="action" value="close" />
+                      <button className={btnSmall}>סגירה</button>
+                    </form>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">

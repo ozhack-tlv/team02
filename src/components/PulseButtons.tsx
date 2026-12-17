@@ -4,12 +4,18 @@ import { useState, useTransition } from "react";
 import { sendPulse } from "@/app/actions";
 import type { PulseKind } from "@/lib/classroom";
 
-const TONES: Record<string, string> = {
-  got_it: "bg-white text-paper",
-  lost: "bg-white text-paper",
-  too_fast: "bg-white text-paper",
-  want_practice: "bg-white text-paper",
+// Highlighter colours, swiped across the bottom of each answer.
+const HIGHLIGHT: Record<string, string> = {
+  got_it: "#c9f2c7",
+  lost: "#ffe89a",
+  too_fast: "#cde4ff",
+  want_practice: "#ffd1dc",
 };
+
+function swipe(kind: string) {
+  const color = HIGHLIGHT[kind] ?? "#ffe89a";
+  return { backgroundImage: `linear-gradient(to top, ${color} 0 0.9rem, transparent 0.9rem)` };
+}
 
 type Option = { kind: PulseKind; label: string; emoji: string };
 
@@ -36,7 +42,8 @@ export function PulseButtons({ classId, options }: { classId: number; options: O
             key={o.kind}
             onClick={() => send(o)}
             disabled={pending || cooldown}
-            className={`flex flex-col items-center gap-1 border border-line p-3 text-sm font-semibold transition hover:border-mint disabled:opacity-40 ${TONES[o.kind] ?? ""}`}
+            style={swipe(o.kind)}
+            className="flex flex-col items-center gap-1 border border-line p-3 text-sm font-semibold transition hover:border-mint disabled:opacity-40"
           >
             <span className="text-xl" aria-hidden>
               {o.emoji}

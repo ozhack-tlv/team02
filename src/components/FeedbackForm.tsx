@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { addFeedback, addRequest } from "@/app/actions";
+import { addFeedback } from "@/app/actions";
 import { btn, input } from "@/components/ui";
 import { NEEDS } from "@/lib/needs";
 
-// One form for "what would you like from the teacher?": pick what would help (private chart for the
-// teacher) and/or write a request (shown on the class board). Empty name = anonymous (class required).
+// "What would help you understand better?": the student picks from the list (and may write their own
+// under "אחר"). The teacher sees the counts, never a name - only the class.
 export function FeedbackForm({
   classId,
   alreadySent,
@@ -19,7 +19,6 @@ export function FeedbackForm({
   defaultClass?: string;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
-  const [name, setName] = useState("");
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canPick = !(limited && alreadySent);
@@ -34,7 +33,6 @@ export function FeedbackForm({
             onClick={() => {
               setDone(false);
               setPicked([]);
-              setName("");
               setError(null);
             }}
             className="w-fit text-sm text-dim hover:text-mint"
@@ -53,26 +51,14 @@ export function FeedbackForm({
   return (
     <form
       action={async (formData) => {
-        const text = String(formData.get("text") ?? "").trim();
-        if (!picked.length && !text) return setError("בחרו לפחות דבר אחד שיעזור לכם, או כתבו בקשה");
-        if (picked.length) {
-          const fb = new FormData();
-          fb.set("classId", String(classId));
-          picked.forEach((k) => fb.append("need", k));
-          fb.set("otherText", String(formData.get("otherText") ?? ""));
-          fb.set("authorClass", String(formData.get("authorClass") ?? ""));
-          const r = await addFeedback(fb);
-          if (!r.ok) return setError(r.message ?? "משהו השתבש");
-        }
-        if (text) {
-          const rq = new FormData();
-          rq.set("classId", String(classId));
-          rq.set("text", text);
-          rq.set("author", String(formData.get("author") ?? ""));
-          rq.set("authorClass", String(formData.get("authorClass") ?? ""));
-          const r = await addRequest(rq);
-          if (!r.ok) return setError(r.message ?? "משהו השתבש");
-        }
+        if (!picked.length) return setError("בחרו לפחות דבר אחד שיעזור לכם");
+        const fb = new FormData();
+        fb.set("classId", String(classId));
+        picked.forEach((k) => fb.append("need", k));
+        fb.set("otherText", String(formData.get("otherText") ?? ""));
+        fb.set("authorClass", String(formData.get("authorClass") ?? ""));
+        const r = await addFeedback(fb);
+        if (!r.ok) return setError(r.message ?? "משהו השתבש");
         setDone(true);
       }}
       className="flex flex-col gap-4 border border-line p-4"
@@ -90,7 +76,7 @@ export function FeedbackForm({
                   aria-pressed={on}
                   onClick={() => toggle(n.key)}
                   className={`border px-4 py-2 transition ${
-                    on ? "border-mint bg-mint text-ink" : "border-line bg-white text-paper hover:border-mint"
+                    on ? "border-paper bg-mark text-paper" : "border-line text-paper hover:border-ember"
                   }`}
                 >
                   {n.emoji} {n.label}
@@ -107,26 +93,7 @@ export function FeedbackForm({
         <input name="otherText" required maxLength={150} placeholder="אחר: מה היה עוזר לכם?" className={input} />
       )}
 
-      <label className="flex flex-col gap-2">
-        <span className="font-bold">רוצים לבקש עוד משהו מהמורה? (לא חובה, תופיע בלוח הבקשות)</span>
-        <textarea
-          name="text"
-          maxLength={300}
-          rows={2}
-          placeholder="למשל: אפשר לפתוח חלון? / אפשר עוד דוגמה על הנושא של היום?"
-          className={input}
-        />
-      </label>
-
       <div className="flex flex-col gap-3 sm:flex-row">
-        <input
-          name="author"
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="השם שלכם (ריק = אנונימי)"
-          className={input}
-        />
         <input
           name="authorClass"
           defaultValue={defaultClass}
@@ -140,7 +107,7 @@ export function FeedbackForm({
       <button className={`${btn} self-start`}>שליחה למורה</button>
       {error && <p className="text-ember" role="alert">{error}</p>}
       <p className="text-sm text-dim">
-        {name.trim() === "" ? "בעילום שם המורה רואה רק את הכיתה שלכם. " : ""}מודרטור של בית הספר יכול לראות מי כתב, כדי למנוע פגיעה.
+המורה רואה רק את הכיתה ואת מה שבחרתם, בלי שם. מודרטור של בית הספר יכול לראות מי כתב, כדי למנוע פגיעה.
       </p>
     </form>
   );

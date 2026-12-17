@@ -7,7 +7,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Chat } from "@/components/Chat";
 import { TeacherHeader, teacherGate } from "@/components/teacher";
 import { Loading } from "@/components/ui";
-import { getThread, listMessages, markThreadRead, parseId } from "@/lib/classroom";
+import { getThread, listMessages, markThreadRead, parseId, threadLabel } from "@/lib/classroom";
 import { sendTeacherMessage } from "@/app/actions";
 
 // One private conversation, seen by the teacher.
@@ -35,12 +35,13 @@ async function Thread({ params }: { params: Promise<{ id: string; threadId: stri
   if (!thread) notFound();
   await markThreadRead(thread.id); // the teacher is looking at it now
   const messages = await listMessages(thread.id);
+  const name = threadLabel(thread);
 
   return (
     <>
       <TeacherHeader cls={cls} active="messages" />
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">שיחה עם {thread.student_name}</h2>
+        <h2 className="text-lg font-semibold">שיחה עם {name}</h2>
         <Link href={`/c/${cls.id}/teacher/chat`} className="text-sm text-dim hover:text-mint">
           → כל השיחות
         </Link>
@@ -48,7 +49,7 @@ async function Thread({ params }: { params: Promise<{ id: string; threadId: stri
       <Chat
         messages={messages}
         asTeacher
-        otherName={thread.student_name}
+        otherName={name}
         action={sendTeacherMessage}
         hidden={{ classId: cls.id, threadId: thread.id }}
       />

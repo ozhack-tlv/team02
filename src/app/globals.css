@@ -30,19 +30,50 @@
     U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* Light, neutral theme. The color names are kept so every page picks them up:
-   bg-ink = page background, text-paper = main text, text-mint = accent (blue),
-   text-ember = warnings/errors, text-muted / text-dim = secondary text, border-line = borders. */
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url("/fonts/frank-ruhl-libre-hebrew-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+}
+@font-face {
+  font-family: "Frank Ruhl Libre";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 900;
+  src: url("/fonts/frank-ruhl-libre-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------------------------------------------------------------------------
+   The school notebook.
+   Warm paper, a plain generous line height, and a red pen that only the
+   teacher writes with. The old color names are kept so
+   every page picks the new palette up:
+     bg-ink = paper, text-paper = ink, text-mint = ballpoint blue (actions),
+     text-ember = the teacher's red pen, text-muted / text-dim = pencil,
+     border-line = the printed edge of a box.
+--------------------------------------------------------------------------- */
 @theme {
-  --color-ink: #fbfbfc;
-  --color-paper: #18181b;
-  --color-mint: #3f3fa8;
-  --color-ember: #c2410c;
-  --color-muted: #4b5563;
-  --color-dim: #6b7280;
-  --color-line: #e5e7eb;
+  --color-ink: #fcfaf5;
+  --color-paper: #1b2a4a;
+  --color-mint: #27457f;
+  --color-ember: #c8372d;
+  --color-muted: #4a5673;
+  --color-dim: #6a7490;
+  --color-line: #dbe3ef;
   --font-sans: "Heebo", system-ui, sans-serif;
+  --font-display: "Frank Ruhl Libre", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-wash: #eef3fb;
+  --color-mark: #ffe89a;
+
+  --line-height-notebook: 1.75rem;
 }
 
 :root {
@@ -53,28 +84,55 @@ body {
   background: var(--color-ink);
   color: var(--color-paper);
   font-family: var(--font-sans);
+  line-height: var(--line-height-notebook);
 }
 
-/* Soft, rounded cards and controls (utilities still win over these base rules). */
+/* Headings are set in the typeface of Hebrew schoolbooks. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* Blocks of writing keep the roomy line height of the rest of the page. */
+main p:not([class*="text-sm"]):not([class*="text-xs"]):not([class*="font-"]),
+main li > span:not([class*="text-sm"]):not([class*="text-xs"]) {
+  line-height: var(--line-height-notebook);
+}
+
 @layer components {
-  /* Flat, quiet surfaces: hairline borders, small radii, no drop shadows. */
+  /* Boxes read as blocks of paper, not as app cards. */
   [class~="border"] {
-    border-radius: 0.375rem;
+    border-radius: 2px;
   }
   [class~="border"]:not(input):not(textarea):not(button) {
-    background-color: #fff;
+    background-color: #fffdf9;
   }
   [class~="bg-mint"] {
     color: #fff;
   }
+
+  header {
+    background-color: #fffdf9;
+  }
+  header {
+    border-bottom: 1px solid var(--color-line);
+  }
+
   button,
   input:not([type="radio"]):not([type="checkbox"]),
   textarea {
-    border-radius: 0.375rem;
+    border-radius: 2px;
   }
   input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
   textarea {
-    background-color: #fff;
+    background-color: #fffdf9;
+  }
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]):hover,
+  textarea:hover {
+    border-color: #b9c6db;
   }
   :focus-visible {
     outline: 2px solid var(--color-mint);

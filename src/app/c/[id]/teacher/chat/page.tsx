@@ -8,7 +8,7 @@ import { Loading, time } from "@/components/ui";
 import { AnnouncementsSection } from "@/components/TeacherSections";
 import { openChatWith } from "@/app/actions";
 import { btn, input } from "@/components/ui";
-import { listStudentsWithoutThread, listThreads } from "@/lib/classroom";
+import { listStudentsWithoutThread, listThreads, threadLabel } from "@/lib/classroom";
 
 // Teacher's inbox: all private conversations with students, newest first.
 export default function TeacherChatListPage(props: PageProps<"/c/[id]/teacher/chat">) {
@@ -65,7 +65,7 @@ async function Inbox({ params }: { params: Promise<{ id: string }> }) {
             <li key={t.id}>
               <Link href={`/c/${cls.id}/teacher/chat/${t.id}`} className="flex items-center gap-4 py-3 hover:bg-line/40">
                 <span className="flex-1">
-                  <span className="font-bold">{t.student_name}</span>
+                  <span className="font-bold">{threadLabel(t)}</span>
                   <span className="block truncate text-sm text-muted">{t.last_text ?? "שיחה חדשה"}</span>
                 </span>
                 {t.teacher_unread > 0 && (

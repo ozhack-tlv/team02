@@ -58,7 +58,7 @@ export function AnnouncementList({ classId, items, isStudent }: { classId: numbe
       </div>
       {shown.length === 0 && <p className="text-muted">אין הודעות חדשות השבוע.</p>}
       {shown.map((a) => (
-        <p key={a.id} className="flex items-start gap-3 whitespace-pre-wrap border border-line border-s-2 border-s-mint p-4">
+        <p key={a.id} className="flex items-start gap-3 whitespace-pre-wrap border border-line p-4">
           <span className="flex-1">
             📢 {a.text}
             {history && <span className="block text-sm text-dim">{dateTime.format(new Date(a.created_at))}</span>}

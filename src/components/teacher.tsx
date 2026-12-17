@@ -45,8 +45,8 @@ export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Ta
         <h1 className="text-2xl font-semibold tracking-tight">{cls.name} · מורה</h1>
         <p className="text-muted">
           קישור לתלמידים:{" "}
-          <Link href={`/c/${cls.id}`} className="text-mint underline">
-            דף הכיתה
+          <Link href={`/c/${cls.id}?preview=1`} className="text-mint underline">
+            תצוגת התלמידים
           </Link>{" "}
           · הדף מתעדכן לבד
         </p>

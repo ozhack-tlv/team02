@@ -37,7 +37,7 @@ export function HelpBot({ classId, chatOpen = false }: { classId: number; chatOp
 
   const sentToTeacher: Msg = {
     from: "bot",
-    text: "העברתי את זה למורה ✅ הוא יראה את ההודעה בצ'אט הפרטי ויחזור אליכם. הצ'אט עם המורה נפתח עכשיו, ואפשר להוסיף לו שם פרטים 👉",
+    text: "העברתי את זה למורה ✅ הוא יראה את ההודעה ויחזור אליכם. ההודעה האישית למורה נפתחה עכשיו, ואפשר להוסיף שם פרטים 👉",
   };
 
   // The bot can't help: it writes to the teacher by itself, in the student's private chat.
@@ -77,7 +77,7 @@ export function HelpBot({ classId, chatOpen = false }: { classId: number; chatOp
         [
           {
             from: "bot",
-            text: "ההודעה כבר אצל המורה 🙂 אפשר להמשיך איתו בצ'אט הפרטי.",
+            text: "ההודעה כבר אצל המורה 🙂 אפשר להמשיך איתו בהודעה האישית.",
           },
         ],
         "done",
@@ -184,7 +184,7 @@ export function HelpBot({ classId, chatOpen = false }: { classId: number; chatOp
         <span className="text-3xl" aria-hidden>
           💬
         </span>
-        <span className="font-bold">צ&apos;אט עם המורה</span>
+        <span className="font-bold">הודעה אישית למורה</span>
         {step === "done" || chatOpen ? (
           <Link
             href={`/c/${classId}/chat`}
