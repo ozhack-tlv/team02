@@ -1,0 +1,76 @@
+import "server-only";
+import { sql } from "@/lib/db";
+
+// Data access for the classroom app. Server-only.
+
+export type ClassRow = { id: number; name: string; teacher_name: string; pulse_reset_at: string };
+export type RequestRow = {
+  id: number;
+  text: string;
+  author: string | null;
+  me_too: number;
+  reply: string | null;
+  done: boolean;
+  created_at: string;
+};
+export type FeedbackRow = { id: number; rating: number; comment: string | null; created_at: string };
+export type PulseKind = "got_it" | "lost" | "too_fast" | "need_break";
+
+export const PULSE_KINDS: { kind: PulseKind; label: string; emoji: string }[] = [
+  { kind: "got_it", label: "הבנתי", emoji: "👍" },
+  { kind: "lost", label: "לא הבנתי", emoji: "🤔" },
+  { kind: "too_fast", label: "מהר מדי", emoji: "🐢" },
+  { kind: "need_break", label: "צריך הפסקה", emoji: "☕" },
+];
+
+// Clicks older than this don't count on the meter.
+export const PULSE_WINDOW_MINUTES = 10;
+
+export function parseId(raw: string): number | null {
+  const id = Number(raw);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+export async function listClasses(): Promise<ClassRow[]> {
+  const rows = await sql`
+    select id, name, teacher_name, pulse_reset_at from classes order by created_at desc limit 50`;
+  return rows as ClassRow[];
+}
+
+export async function getClass(id: number): Promise<ClassRow | null> {
+  const rows = await sql`
+    select id, name, teacher_name, pulse_reset_at from classes where id = ${id}`;
+  return (rows[0] as ClassRow) ?? null;
+}
+
+export async function listRequests(classId: number): Promise<RequestRow[]> {
+  const rows = await sql`
+    select id, text, author, me_too, reply, done, created_at from requests
+    where class_id = ${classId}
+    order by done asc, me_too desc, created_at desc
+    limit 100`;
+  return rows as RequestRow[];
+}
+
+export async function pulseCounts(classId: number): Promise<Record<PulseKind, number>> {
+  const rows = (await sql`
+    select p.kind, count(*)::int as n
+    from pulses p join classes c on c.id = p.class_id
+    where p.class_id = ${classId}
+      and p.created_at > greatest(c.pulse_reset_at, now() - make_interval(mins => ${PULSE_WINDOW_MINUTES}))
+    group by p.kind`) as { kind: PulseKind; n: number }[];
+  const counts = { got_it: 0, lost: 0, too_fast: 0, need_break: 0 };
+  for (const row of rows) counts[row.kind] = row.n;
+  return counts;
+}
+
+export async function feedbackSummary(classId: number) {
+  const [stats] = (await sql`
+    select count(*)::int as n, coalesce(round(avg(rating)::numeric, 1), 0)::float as avg
+    from feedback where class_id = ${classId}`) as { n: number; avg: number }[];
+  const recent = (await sql`
+    select id, rating, comment, created_at from feedback
+    where class_id = ${classId}
+    order by created_at desc limit 30`) as FeedbackRow[];
+  return { count: stats.n, average: stats.avg, recent };
+}

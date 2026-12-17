@@ -2,10 +2,19 @@
 // Each file runs once, inside a transaction. Applied files are recorded in _migrations.
 import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
+import { Client as NeonClient } from "@neondatabase/serverless";
 import { requireDatabaseUrl } from "./env.mjs";
 
-const client = new pg.Client({ connectionString: requireDatabaseUrl() });
-await client.connect();
+const url = requireDatabaseUrl();
+let client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 8000 });
+try {
+  await client.connect();
+} catch {
+  // Some networks (e.g. school Wi-Fi) block port 5432. Fall back to Neon over WebSocket (port 443).
+  console.log("פורט 5432 חסום ברשת הזו, מתחבר דרך WebSocket...");
+  client = new NeonClient({ connectionString: url });
+  await client.connect();
+}
 
 try {
   await client.query(`create table if not exists _migrations (
