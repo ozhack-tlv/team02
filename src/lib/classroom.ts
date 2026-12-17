@@ -44,6 +44,17 @@ export async function listClasses(): Promise<ClassRow[]> {
   return rows as ClassRow[];
 }
 
+// A student sees their own timetable: every subject of their class, plus the demo class.
+export async function listClassesForStudent(className: string | null): Promise<ClassRow[]> {
+  if (!className) return listClasses();
+  const rows = await sql`
+    select id, name, teacher_name, pulse_reset_at, owner_id from classes
+    where name like ${className + " ·"} || '%' or name = 'כיתת ניסיון'
+    order by name limit 50`;
+  // A class nobody made subjects for yet: show everything, so the student is not stuck.
+  return (rows.length > 1 ? rows : await listClasses()) as ClassRow[];
+}
+
 export async function getClass(id: number): Promise<ClassRow | null> {
   const rows = await sql`
     select id, name, teacher_name, pulse_reset_at, owner_id from classes where id = ${id}`;

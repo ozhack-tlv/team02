@@ -7,6 +7,7 @@ import { AnnouncementList } from "@/components/AnnouncementList";
 import { HelpBot } from "@/components/HelpBot";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { PulseButtons } from "@/components/PulseButtons";
+import { RequestForm } from "@/components/RequestForm";
 import { Loading, authorLabel, btnSmall } from "@/components/ui";
 import { ownsClass, requireMe } from "@/lib/auth";
 import { PULSE_KINDS, feedbackLimitOn, getClass, getThreadForUser, hasFeedbackToday, needsFeedbackReminder, listAnnouncements, listRequests, parseId } from "@/lib/classroom";
@@ -115,6 +116,9 @@ async function StudentView({
             כאן התלמידים מדברים עם העוזר של הכיתה, בוחרים מה יעזור להם להבין וכותבים בקשה למורה.
           </p>
         )}
+
+        <h2 className="mt-4 text-lg font-semibold">לוח הבקשות של הכיתה</h2>
+        {canWrite && <RequestForm classId={cls.id} defaultClass={me.className ?? undefined} />}
 
         {requests.length === 0 ? (
           <p className="text-muted">אין עדיין בקשות. תהיו הראשונים!</p>

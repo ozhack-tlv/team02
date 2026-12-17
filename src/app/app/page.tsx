@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { TopBar } from "@/components/Brand";
 import { ErrorBox, Loading, btn, input } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
-import { listClasses } from "@/lib/classroom";
+import { listClasses, listClassesForStudent } from "@/lib/classroom";
 import { createClass } from "../actions";
 
 // Dashboard (after sign-in): everyone sees the classes; only teachers can open a new one.
@@ -31,7 +31,7 @@ async function HomeContent() {
 
   let classes: Awaited<ReturnType<typeof listClasses>>;
   try {
-    classes = await listClasses();
+    classes = me.role === "student" ? await listClassesForStudent(me.className) : await listClasses();
   } catch (e) {
     return <ErrorBox message={e instanceof Error ? e.message : String(e)} />;
   }
