@@ -1,0 +1,45 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { sql } from "@/lib/db";
+import { checkPassword, endSession, safeEqual, startSession } from "@/lib/auth";
+
+const field = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
+
+// Student: name + the shared student code. The name becomes the student's identity.
+export async function studentLogin(_prev: string | null, formData: FormData): Promise<string | null> {
+  const name = field(formData, "name", 40);
+  const code = field(formData, "code", 40);
+  if (!name) return "חסר שם";
+
+  const rows = await sql`select value from app_settings where key = 'student_code'`;
+  const expected = (rows[0]?.value as string) ?? "";
+  if (!expected || !safeEqual(code, expected)) return "הקוד שגוי";
+
+  const userId = `s:${name.toLowerCase()}`;
+  await sql`
+    insert into profiles (user_id, name, role) values (${userId}, ${name}, 'student')
+    on conflict (user_id) do nothing`;
+  await startSession(userId);
+  redirect("/app");
+}
+
+// Teacher: a ready-made account (username + password); teachers and the moderator.
+export async function teacherLogin(_prev: string | null, formData: FormData): Promise<string | null> {
+  const username = field(formData, "username", 40).toLowerCase();
+  const password = String(formData.get("password") ?? "");
+  const as = formData.get("as") === "moderator" ? "moderator" : "teacher";
+  const rows = await sql`
+    select user_id, password_hash from profiles where username = ${username} and role = ${as}`;
+  const row = rows[0];
+  if (!row || !row.password_hash || !checkPassword(password, row.password_hash as string)) {
+    return "שם משתמש או סיסמה שגויים";
+  }
+  await startSession(row.user_id as string);
+  redirect(as === "moderator" ? "/moderator" : "/app");
+}
+
+export async function signOut() {
+  await endSession();
+  redirect("/");
+}

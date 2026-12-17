@@ -28,3 +28,9 @@ export const time = new Intl.DateTimeFormat("he-IL", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+// Who wrote it, as everyone except the moderator sees it: a name, or "אנונימי · <class>".
+export function authorLabel(author: string | null, authorClass: string | null): string {
+  if (author) return authorClass ? `${author} · ${authorClass}` : author;
+  return authorClass ? `אנונימי · ${authorClass}` : "אנונימי";
+}

@@ -50,7 +50,10 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
                 {"★".repeat(f.rating)}
                 <span className="text-dim">{"★".repeat(5 - f.rating)}</span>
               </span>
-              <span className="flex-1">{f.comment ?? <span className="text-dim">ללא הערה</span>}</span>
+              <span className="flex-1">
+                {f.comment ?? <span className="text-dim">ללא הערה</span>}
+                <span className="text-sm text-dim"> · אנונימי · {f.author_class ?? "?"}</span>
+              </span>
               <span dir="ltr" className="shrink-0 font-mono text-sm text-dim">
                 {time.format(new Date(f.created_at))}
               </span>

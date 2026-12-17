@@ -1,49 +1,94 @@
 import "server-only";
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
 
-// Very simple access control for a one-day demo (no passwords, no accounts):
-// - Teacher: knows the class's 4-digit code; once entered it is kept in a cookie.
-// - Student chat: a random token in a cookie identifies the student's private conversation.
+// Simple login for a one-day demo:
+// - Students: a name + the shared student code (kept hashed-free in app_settings, set by the team).
+// - Teachers: ready-made accounts (username + password, stored hashed in `profiles`).
+// The session is a signed cookie. The signing secret comes from process.env.
 
-const YEAR = 60 * 60 * 24 * 365;
-const teacherCookie = (classId: number) => `teacher_${classId}`;
-const studentCookie = (classId: number) => `student_${classId}`;
+export type Role = "teacher" | "student" | "moderator";
+export type Me = { id: string; name: string; role: Role };
 
-export function newTeacherCode(): string {
-  return String(1000 + Math.floor(Math.random() * 9000));
+const COOKIE = "session";
+const MONTH = 60 * 60 * 24 * 30;
+
+function secret(): string {
+  const s = process.env.NEON_AUTH_COOKIE_SECRET;
+  if (!s) throw new Error("חסר NEON_AUTH_COOKIE_SECRET בהגדרות");
+  return s;
 }
 
-async function codeFor(classId: number): Promise<string | null> {
-  const rows = await sql`select teacher_code from classes where id = ${classId}`;
-  return (rows[0]?.teacher_code as string) ?? null;
+const sign = (value: string) => createHmac("sha256", secret()).update(value).digest("base64url");
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(password, salt, 32).toString("hex")}`;
 }
 
-export async function isTeacher(classId: number): Promise<boolean> {
-  const saved = (await cookies()).get(teacherCookie(classId))?.value;
-  if (!saved) return false;
-  return saved === (await codeFor(classId));
+export function checkPassword(password: string, stored: string): boolean {
+  const [salt, hash] = stored.split(":");
+  if (!salt || !hash) return false;
+  const a = Buffer.from(scryptSync(password, salt, 32).toString("hex"));
+  const b = Buffer.from(hash);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
-export async function getTeacherCode(classId: number): Promise<string | null> {
-  return (await isTeacher(classId)) ? codeFor(classId) : null;
+export function safeEqual(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
 }
 
-// Returns true if the code was right (and remembers it).
-export async function loginTeacher(classId: number, code: string): Promise<boolean> {
-  if (code !== (await codeFor(classId))) return false;
-  await rememberTeacher(classId, code);
-  return true;
+export async function startSession(userId: string) {
+  const value = `${Buffer.from(userId).toString("base64url")}.${sign(userId)}`;
+  (await cookies()).set(COOKIE, value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: MONTH,
+    path: "/",
+  });
 }
 
-export async function rememberTeacher(classId: number, code: string) {
-  (await cookies()).set(teacherCookie(classId), code, { httpOnly: true, sameSite: "lax", maxAge: YEAR, path: "/" });
+export async function endSession() {
+  (await cookies()).delete(COOKIE);
 }
 
-export async function getStudentToken(classId: number): Promise<string | null> {
-  return (await cookies()).get(studentCookie(classId))?.value ?? null;
+async function sessionUserId(): Promise<string | null> {
+  const raw = (await cookies()).get(COOKIE)?.value;
+  if (!raw) return null;
+  const [encoded, sig] = raw.split(".");
+  if (!encoded || !sig) return null;
+  const userId = Buffer.from(encoded, "base64url").toString();
+  return safeEqual(sig, sign(userId)) ? userId : null;
 }
 
-export async function rememberStudent(classId: number, token: string) {
-  (await cookies()).set(studentCookie(classId), token, { httpOnly: true, sameSite: "lax", maxAge: YEAR, path: "/" });
+export async function getMe(): Promise<Me | null> {
+  const userId = await sessionUserId();
+  if (!userId) return null;
+  const rows = await sql`select name, role from profiles where user_id = ${userId}`;
+  if (!rows[0]) return null;
+  return { id: userId, name: rows[0].name as string, role: rows[0].role as Role };
+}
+
+export async function requireMe(): Promise<Me> {
+  const me = await getMe();
+  if (!me) redirect("/");
+  return me;
+}
+
+// True if this user is a teacher who owns the class.
+export async function ownsClass(me: Me, classId: number): Promise<boolean> {
+  if (me.role !== "teacher") return false;
+  const rows = await sql`select 1 from classes where id = ${classId} and owner_id = ${me.id}`;
+  return rows.length > 0;
+}
+
+// The moderator (not a teacher) may break anonymity to stop bullying. Teachers never can.
+export async function getModerator(): Promise<Me | null> {
+  const me = await getMe();
+  return me && me.role === "moderator" ? me : null;
 }

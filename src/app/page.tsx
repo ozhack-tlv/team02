@@ -2,71 +2,99 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
-import { ErrorBox, Loading, btn, input } from "@/components/ui";
-import { listClasses } from "@/lib/classroom";
-import { createClass } from "./actions";
+import { btn } from "@/components/ui";
+import { getMe } from "@/lib/auth";
 
-// Home: students pick their class, teachers open a new one.
-export default function Home() {
+// Public landing page: what the site is, and two ways in (student / teacher).
+const FEATURES = [
+  { icon: "🙋", title: "בקשות לכיתה", text: "מבקשים מה שצריך, גם בעילום שם. המורה רואה ועונה, ואחרים יכולים ללחוץ ״גם אני״." },
+  { icon: "🚦", title: "מד הבנה חי", text: "בזמן השיעור לוחצים ״הבנתי״, ״לא הבנתי״ או ״מהר מדי״. המורה רואה את התמונה של הכיתה." },
+  { icon: "⭐", title: "משוב אחרי שיעור", text: "דירוג והערה אחת ביום לכל מורה. המורה רואה את המשובים בדף נפרד." },
+  { icon: "💬", title: "צ׳אט פרטי", text: "שיחה ישירה בין תלמיד למורה, שאף אחד אחר לא רואה." },
+];
+
+export default function Landing() {
   return (
     <>
       <TopBar />
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-10 px-6 py-12">
-        <section className="flex flex-col gap-3">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-14 px-6 py-14">
+        <section className="flex flex-col gap-5">
           <Label>CLASS VOICE</Label>
-          <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
-            מורים ותלמידים, סוף סוף מדברים
+          <h1 className="text-5xl font-bold leading-tight sm:text-6xl">
+            קול הכיתה
+            <span className="cursor ms-2" aria-hidden />
           </h1>
-          <p className="text-lg text-muted">
-            תלמידים מבקשים מה שהם צריכים, מסמנים בזמן השיעור אם הם מבינים, ונותנים משוב בסוף.
-            המורה רואה הכל במקום אחד ועונה.
+          <p className="max-w-2xl text-xl text-muted">
+            מורים ותלמידים, סוף סוף מדברים. תלמידים אומרים מה הם צריכים, המורה מבין מה קורה בכיתה ועונה,
+            והשיעורים נעימים יותר לכולם.
           </p>
         </section>
 
-        <section className="flex flex-col gap-4">
-          <h2 className="text-2xl font-bold">אני תלמיד/ה: בחרו כיתה</h2>
-          <Suspense fallback={<Loading />}>
-            <ClassList />
-          </Suspense>
-        </section>
+        <Suspense fallback={<div className="h-48" />}>
+          <Entry />
+        </Suspense>
 
-        <section className="flex flex-col gap-4 border border-line p-6">
-          <h2 className="text-2xl font-bold">אני מורה: פתיחת כיתה חדשה</h2>
-          <form action={createClass} className="flex flex-col gap-3 sm:flex-row">
-            <input name="name" required maxLength={80} placeholder="שם הכיתה, למשל: יא3 מתמטיקה" className={input} />
-            <input name="teacher" required maxLength={80} placeholder="שם המורה" className={input} />
-            <button className={btn}>פתיחה</button>
-          </form>
+        <section className="flex flex-col gap-5">
+          <Label>WHAT YOU GET</Label>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="flex flex-col gap-2 border border-line p-5">
+                <p className="text-3xl" aria-hidden>
+                  {f.icon}
+                </p>
+                <h3 className="text-xl font-bold">{f.title}</h3>
+                <p className="text-muted">{f.text}</p>
+              </li>
+            ))}
+          </ul>
         </section>
       </main>
     </>
   );
 }
 
-async function ClassList() {
+// Two entry cards, or "continue" if the visitor is already signed in.
+async function Entry() {
   await connection();
-  let classes: Awaited<ReturnType<typeof listClasses>>;
-  try {
-    classes = await listClasses();
-  } catch (e) {
-    return <ErrorBox message={e instanceof Error ? e.message : String(e)} />;
+  const me = await getMe();
+
+  if (me) {
+    return (
+      <section className="flex flex-col gap-4 border border-mint/50 p-6">
+        <p className="text-xl">
+          שלום <span className="font-bold text-mint">{me.name}</span> 👋
+        </p>
+        <Link href={me.role === "moderator" ? "/moderator" : "/app"} className={btn}>
+          {me.role === "moderator" ? "לפאנל המודרטור ←" : "להמשיך לכיתות ←"}
+        </Link>
+      </section>
+    );
   }
-  if (!classes.length) {
-    return <p className="text-muted">עדיין אין כיתות. מורה צריך לפתוח כיתה למטה.</p>;
-  }
+
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {classes.map((c) => (
-        <li key={c.id} className="flex items-center justify-between gap-3 border border-line p-4">
-          <Link href={`/c/${c.id}`} className="flex-1">
-            <p className="text-lg font-bold">{c.name}</p>
-            <p className="text-sm text-muted">{c.teacher_name}</p>
-          </Link>
-          <Link href={`/c/${c.id}/teacher`} className="text-sm text-dim hover:text-mint">
-            למורה ←
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <section className="grid gap-4 sm:grid-cols-2">
+      <Link
+        href="/auth/student"
+        className="group flex flex-col gap-3 border border-line p-6 transition hover:border-mint"
+      >
+        <p className="text-4xl" aria-hidden>
+          🎒
+        </p>
+        <h2 className="text-2xl font-bold">כניסת תלמיד/ה</h2>
+        <p className="text-muted">נכנסים עם השם שלכם וקוד התלמידים.</p>
+        <span className="mt-auto font-bold text-mint transition group-hover:translate-x-[-4px]">כניסה ←</span>
+      </Link>
+      <Link
+        href="/auth/teacher"
+        className="group flex flex-col gap-3 border border-line p-6 transition hover:border-mint"
+      >
+        <p className="text-4xl" aria-hidden>
+          🧑‍🏫
+        </p>
+        <h2 className="text-2xl font-bold">כניסת מורה</h2>
+        <p className="text-muted">נכנסים עם חשבון שקיבלתם מהצוות.</p>
+        <span className="mt-auto font-bold text-mint transition group-hover:translate-x-[-4px]">כניסה ←</span>
+      </Link>
+    </section>
   );
 }

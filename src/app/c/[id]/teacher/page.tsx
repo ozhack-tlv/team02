@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
 import { AutoRefresh } from "@/components/AutoRefresh";
-import { Loading, btnSmall, input, time } from "@/components/ui";
+import { Loading, authorLabel, btnSmall, input, time } from "@/components/ui";
 import {
   PULSE_KINDS,
   PULSE_WINDOW_MINUTES,
@@ -10,7 +10,6 @@ import {
   pulseCounts,
 } from "@/lib/classroom";
 import { TeacherHeader, teacherGate } from "@/components/teacher";
-import { getTeacherCode } from "@/lib/auth";
 import { replyRequest, resetPulse, toggleDone } from "@/app/actions";
 
 // Teacher dashboard: live meter, requests with replies, links to feedback and chat.
@@ -33,22 +32,13 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
   const gate = await teacherGate(params);
   if (!gate.cls) return gate.login;
   const { cls } = gate;
-  const [requests, counts, code] = await Promise.all([
-    listRequests(cls.id),
-    pulseCounts(cls.id),
-    getTeacherCode(cls.id),
-  ]);
+  const [requests, counts] = await Promise.all([listRequests(cls.id), pulseCounts(cls.id)]);
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const open = requests.filter((r) => !r.done).length;
 
   return (
     <>
       <TeacherHeader cls={cls} active="board" />
-      {code && (
-        <p className="border border-mint/40 p-3 text-sm text-muted">
-          קוד המורה של הכיתה: <bdi dir="ltr" className="font-mono text-lg font-bold text-mint">{code}</bdi> · שמרו אותו כדי להיכנס מכל מחשב
-        </p>
-      )}
 
       <section className="flex flex-col gap-4 border border-line p-6">
         <div className="flex items-center justify-between gap-3">
@@ -96,7 +86,7 @@ async function TeacherView({ params }: { params: Promise<{ id: string }> }) {
                   <p className="leading-7">
                     {r.text}
                     <span className="text-sm text-dim">
-                      {" "}· {r.author ?? "אנונימי"} · {time.format(new Date(r.created_at))}
+                      {" "}· {authorLabel(r.author, r.author_class)} · {time.format(new Date(r.created_at))}
                     </span>
                   </p>
                   <span className="shrink-0 text-sm text-mint">🙋 {r.me_too}</span>

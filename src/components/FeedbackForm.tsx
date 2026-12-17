@@ -4,27 +4,27 @@ import { useState } from "react";
 import { addFeedback } from "@/app/actions";
 import { btn, input } from "@/components/ui";
 
-// End-of-lesson feedback: 1–5 stars and an optional comment. Anonymous.
-export function FeedbackForm({ classId }: { classId: number }) {
+// End-of-lesson feedback: 1–5 stars and an optional comment.
+// Each student can send one feedback per teacher per day (also enforced in the database).
+export function FeedbackForm({ classId, alreadySent }: { classId: number; alreadySent: boolean }) {
   const [rating, setRating] = useState(0);
   const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  if (done) {
+  if (done || alreadySent) {
     return (
-      <div className="flex flex-col gap-2">
-        <p className="text-lg text-mint">תודה! המשוב נשלח למורה 🙏</p>
-        <button onClick={() => { setDone(false); setRating(0); }} className="w-fit text-sm text-dim hover:text-mint">
-          לשלוח משוב נוסף
-        </button>
-      </div>
+      <p className="text-lg text-mint">
+        {done ? "תודה! המשוב נשלח למורה 🙏" : "כבר נתתם משוב למורה הזה היום. תודה! אפשר לתת משוב נוסף מחר 🙂"}
+      </p>
     );
   }
 
   return (
     <form
       action={async (formData) => {
-        await addFeedback(formData);
-        setDone(true);
+        const result = await addFeedback(formData);
+        if (result.ok) setDone(true);
+        else setError(result.message ?? "משהו השתבש");
       }}
       className="flex flex-col gap-3"
     >
@@ -45,10 +45,13 @@ export function FeedbackForm({ classId }: { classId: number }) {
           </button>
         ))}
       </div>
+      <input name="authorClass" required maxLength={20} placeholder="הכיתה שלכם (חובה), למשל יא3" className={input} />
       <textarea name="comment" maxLength={300} rows={2} placeholder="מה היה טוב? מה אפשר לשפר? (לא חובה)" className={input} />
       <button disabled={!rating} className={btn}>
         שליחת משוב
       </button>
+      {error && <p className="text-ember" role="alert">{error}</p>}
+      <p className="text-sm text-dim">אפשר לשלוח משוב אחד ביום לכל מורה. המשוב אנונימי למורה, אבל צריך לכתוב את הכיתה. מודרטור של בית הספר יכול לראות מי כתב, כדי למנוע בריונות.</p>
     </form>
   );
 }

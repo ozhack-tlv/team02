@@ -1,19 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TeacherLogin } from "@/components/TeacherLogin";
-import { isTeacher } from "@/lib/auth";
+import { ownsClass, requireMe } from "@/lib/auth";
 import { getClass, parseId, unreadTotal, type ClassRow } from "@/lib/classroom";
 
-// Every teacher page calls this first. Returns the class, or the login form to show instead.
+function NoAccess({ className }: { className: string }) {
+  return (
+    <section className="mx-auto flex w-full max-w-sm flex-col gap-3 border border-line p-6">
+      <h1 className="text-2xl font-bold">אין גישה</h1>
+      <p className="text-muted">הדף הזה מיועד למורה של הכיתה &quot;{className}&quot; בלבד.</p>
+      <Link href="/app" className="text-mint underline">
+        חזרה לדף הבית
+      </Link>
+    </section>
+  );
+}
+
+// Every teacher page calls this first: only the teacher who owns the class gets in.
 export async function teacherGate(
   params: Promise<{ id: string }>,
 ): Promise<{ cls: ClassRow; login?: undefined } | { cls?: undefined; login: React.ReactNode }> {
+  const me = await requireMe();
   const classId = parseId((await params).id);
   const cls = classId ? await getClass(classId) : null;
   if (!cls) notFound();
-  if (!(await isTeacher(cls.id))) {
-    return { login: <TeacherLogin classId={cls.id} className={cls.name} /> };
-  }
+  if (!(await ownsClass(me, cls.id))) return { login: <NoAccess className={cls.name} /> };
   return { cls };
 }
 
@@ -31,7 +41,7 @@ export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Ta
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <Link href="/" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
+        <Link href="/app" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
         <h1 className="text-4xl font-bold">{cls.name} · מורה</h1>
         <p className="text-muted">
           קישור לתלמידים:{" "}

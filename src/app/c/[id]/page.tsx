@@ -5,9 +5,11 @@ import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { PulseButtons } from "@/components/PulseButtons";
-import { Loading, btn, btnSmall, input } from "@/components/ui";
-import { PULSE_KINDS, getClass, listRequests, parseId } from "@/lib/classroom";
-import { addRequest, meToo } from "@/app/actions";
+import { Loading, authorLabel, btn, btnSmall } from "@/components/ui";
+import { requireMe } from "@/lib/auth";
+import { PULSE_KINDS, getClass, hasFeedbackToday, listRequests, parseId } from "@/lib/classroom";
+import { RequestForm } from "@/components/RequestForm";
+import { meToo } from "@/app/actions";
 
 // Student view of a class: understanding meter, requests board, lesson feedback.
 export default function StudentPage(props: PageProps<"/c/[id]">) {
@@ -25,15 +27,16 @@ export default function StudentPage(props: PageProps<"/c/[id]">) {
 
 async function StudentView({ params }: { params: Promise<{ id: string }> }) {
   await connection();
+  const me = await requireMe();
   const classId = parseId((await params).id);
   const cls = classId ? await getClass(classId) : null;
   if (!cls) notFound();
-  const requests = await listRequests(cls.id);
+  const [requests, sentToday] = await Promise.all([listRequests(cls.id), hasFeedbackToday(me.id, cls.owner_id)]);
 
   return (
     <>
       <section className="flex flex-col gap-2">
-        <Link href="/" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
+        <Link href="/app" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
         <h1 className="text-4xl font-bold">{cls.name}</h1>
         <p className="text-muted">המורה: {cls.teacher_name}</p>
         <Link href={`/c/${cls.id}/chat`} className={`${btn} mt-2`}>
@@ -50,21 +53,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
       <section className="flex flex-col gap-4">
         <Label>REQUESTS</Label>
         <h2 className="text-2xl font-bold">מה הייתם רוצים מהמורה?</h2>
-        <form action={addRequest} className="flex flex-col gap-3 border border-line p-4">
-          <input type="hidden" name="classId" value={cls.id} />
-          <textarea
-            name="text"
-            required
-            maxLength={300}
-            rows={2}
-            placeholder="למשל: אפשר לפתוח חלון? / אפשר עוד דוגמה על הנושא של היום?"
-            className={input}
-          />
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <input name="author" maxLength={80} placeholder="השם שלכם (ריק = אנונימי)" className={input} />
-            <button className={btn}>שליחה</button>
-          </div>
-        </form>
+        <RequestForm classId={cls.id} />
 
         {requests.length === 0 ? (
           <p className="text-muted">אין עדיין בקשות. תהיו הראשונים!</p>
@@ -76,7 +65,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
                   <p className="leading-7">
                     {r.done && <span className="text-mint">✓ טופל · </span>}
                     {r.text}
-                    <span className="text-sm text-dim"> · {r.author ?? "אנונימי"}</span>
+                    <span className="text-sm text-dim"> · {authorLabel(r.author, r.author_class)}</span>
                   </p>
                   <form action={meToo}>
                     <input type="hidden" name="classId" value={cls.id} />
@@ -98,7 +87,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
       <section className="flex flex-col gap-4 border border-line p-6">
         <Label>FEEDBACK</Label>
         <h2 className="text-2xl font-bold">איך היה השיעור?</h2>
-        <FeedbackForm classId={cls.id} />
+        <FeedbackForm classId={cls.id} alreadySent={sentToday} />
       </section>
     </>
   );

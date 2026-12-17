@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { Label, TopBar } from "@/components/Brand";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Chat } from "@/components/Chat";
-import { Loading, btn, input } from "@/components/ui";
-import { getStudentToken } from "@/lib/auth";
-import { getClass, getThreadByToken, listMessages, parseId } from "@/lib/classroom";
-import { sendStudentMessage, startChat } from "@/app/actions";
+import { Loading } from "@/components/ui";
+import { requireMe } from "@/lib/auth";
+import { getClass, getThreadForUser, listMessages, parseId } from "@/lib/classroom";
+import { sendStudentMessage } from "@/app/actions";
 
 // Student's private chat with the teacher. Only this student (by cookie) and the teacher see it.
 export default function StudentChatPage(props: PageProps<"/c/[id]/chat">) {
@@ -30,8 +30,8 @@ async function StudentChat({ params }: { params: Promise<{ id: string }> }) {
   const classId = parseId((await params).id);
   const cls = classId ? await getClass(classId) : null;
   if (!cls) notFound();
-  const token = await getStudentToken(cls.id);
-  const thread = token ? await getThreadByToken(cls.id, token) : null;
+  const me = await requireMe();
+  const thread = await getThreadForUser(cls.id, me.id);
 
   const header = (
     <section className="flex flex-col gap-2">
@@ -42,30 +42,11 @@ async function StudentChat({ params }: { params: Promise<{ id: string }> }) {
     </section>
   );
 
-  if (!thread) {
-    return (
-      <>
-        {header}
-        <form action={startChat} className="flex flex-col gap-3 border border-line p-6">
-          <input type="hidden" name="classId" value={cls.id} />
-          <label className="text-lg font-bold" htmlFor="name">
-            מה השם שלכם?
-          </label>
-          <p className="text-sm text-muted">כדי שהמורה יידע עם מי הוא מדבר.</p>
-          <div className="flex gap-2">
-            <input id="name" name="name" required maxLength={80} placeholder="שם פרטי ומשפחה" className={input} />
-            <button className={btn}>התחלת שיחה</button>
-          </div>
-        </form>
-      </>
-    );
-  }
-
-  const messages = await listMessages(thread.id);
+  const messages = thread ? await listMessages(thread.id) : [];
   return (
     <>
       {header}
-      <p className="text-sm text-dim">מחוברים בתור {thread.student_name}</p>
+      <p className="text-sm text-dim">מחוברים בתור {me.name}</p>
       <Chat
         messages={messages}
         asTeacher={false}

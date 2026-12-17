@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/components/UserMenu";
 
 // Shared <OZ/> HACK look: the top bar with the logo and the terminal prompt.
 // Claude can replace this with the team's own branding.
@@ -25,9 +27,12 @@ export function TopBar({ path = "" }: { path?: string }) {
   return (
     <header className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
       <Logo />
-      <p dir="ltr" className="hidden font-mono text-sm text-dim sm:block">
+      <p dir="ltr" className="hidden font-mono text-sm text-dim md:block">
         ~/amos-oz/cs{path} $ npm run dev
       </p>
+      <Suspense fallback={null}>
+        <UserMenu />
+      </Suspense>
     </header>
   );
 }
