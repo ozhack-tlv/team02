@@ -27,17 +27,15 @@ export async function teacherGate(
   return { cls };
 }
 
-type Tab = "board" | "feedback" | "chat" | "announcements" | "notes";
+type Tab = "board" | "messages" | "notes";
 
 // Header + tabs shared by the teacher pages.
 export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Tab }) {
   const unread = await unreadTotal(cls.id);
   const base = `/c/${cls.id}/teacher`;
   const tabs: { key: Tab; href: string; label: string }[] = [
-    { key: "board", href: base, label: "לוח השיעור" },
-    { key: "feedback", href: `${base}/feedback`, label: "מה הכיתה צריכה" },
-    { key: "chat", href: `${base}/chat`, label: unread ? `צ'אט (${unread} חדשות)` : "צ'אט" },
-    { key: "announcements", href: `${base}/announcements`, label: "הודעות לכיתה" },
+    { key: "board", href: base, label: "לוח הכיתה" },
+    { key: "messages", href: `${base}/chat`, label: unread ? `הודעות וצ'אט (${unread} חדשות)` : "הודעות וצ'אט" },
     { key: "notes", href: `${base}/notes`, label: "ההערות שלי" },
   ];
   return (
@@ -53,14 +51,14 @@ export async function TeacherHeader({ cls, active }: { cls: ClassRow; active: Ta
           · הדף מתעדכן לבד
         </p>
       </div>
-      <nav className="flex gap-2 border-b border-line">
+      <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
         {tabs.map((t) => (
           <Link
             key={t.key}
             href={t.href}
-            className={`-mb-px border-b-2 px-4 py-2 ${
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-4 py-2 ${
               t.key === active ? "border-mint font-bold text-mint" : "border-transparent text-muted hover:text-paper"
-            } ${t.key === "chat" && unread ? "text-ember" : ""}`}
+            } ${t.key === "messages" && unread ? "text-ember" : ""}`}
           >
             {t.label}
           </Link>

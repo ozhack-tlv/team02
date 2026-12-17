@@ -82,6 +82,13 @@ export async function topNeedToday(classId: number): Promise<{ need: string; cou
   return rows[0] ?? null;
 }
 
+// The latest "how did the lesson go" taps, newest first (anonymous).
+export async function listPulses(classId: number, limit = 30): Promise<{ kind: PulseKind; created_at: string }[]> {
+  const rows = await sql`
+    select kind, created_at from pulses where class_id = ${classId} order by created_at desc limit ${limit}`;
+  return rows as { kind: PulseKind; created_at: string }[];
+}
+
 export async function feedbackSummary(classId: number) {
   // How many students asked for each thing, most requested first.
   const needCounts = (await sql`
@@ -112,6 +119,16 @@ export async function getThreadForUser(classId: number, userId: string) {
   const rows = await sql`
     select id, student_name from chat_threads where class_id = ${classId} and user_id = ${userId}`;
   return (rows[0] as { id: number; student_name: string }) ?? null;
+}
+
+// Students this class has no private conversation with yet (the teacher can open one).
+export async function listStudentsWithoutThread(classId: number): Promise<{ user_id: string; name: string; class: string | null }[]> {
+  const rows = await sql`
+    select p.user_id, p.name, p.class from profiles p
+    where p.role = 'student'
+      and not exists (select 1 from chat_threads t where t.class_id = ${classId} and t.user_id = p.user_id)
+    order by p.name`;
+  return rows as { user_id: string; name: string; class: string | null }[];
 }
 
 export async function getThread(classId: number, threadId: number) {
@@ -194,6 +211,40 @@ export async function listModeratedPosts(): Promise<ModeratedPost[]> {
   return rows as ModeratedPost[];
 }
 
+// Messages this teacher already reported, as "kind:id".
+export async function reportedKeys(classId: number): Promise<Set<string>> {
+  const rows = await sql`select kind, item_id from reports where class_id = ${classId}`;
+  return new Set(rows.map((r) => `${r.kind}:${r.item_id}`));
+}
+
+export type ReportRow = {
+  id: number;
+  kind: "request" | "feedback";
+  text: string;
+  needs: string[] | null;
+  shown_author: string | null;
+  author_class: string | null;
+  real_name: string | null;
+  class_name: string;
+  reporter_name: string;
+  created_at: string;
+};
+
+export async function listOpenReports(): Promise<ReportRow[]> {
+  const rows = await sql`
+    select rp.id, rp.kind, coalesce(r.text, f.comment, '') as text, f.needs, r.author as shown_author,
+           coalesce(r.author_class, f.author_class) as author_class, p.name as real_name,
+           c.name as class_name, t.name as reporter_name, rp.created_at
+    from reports rp
+    join classes c on c.id = rp.class_id
+    left join requests r on rp.kind = 'request' and r.id = rp.item_id
+    left join feedback f on rp.kind = 'feedback' and f.id = rp.item_id
+    left join profiles p on p.user_id = coalesce(r.user_id, f.user_id)
+    left join profiles t on t.user_id = rp.reporter_id
+    where not rp.resolved order by rp.created_at desc limit 100`;
+  return rows as ReportRow[];
+}
+
 export type AnnouncementRow = { id: number; text: string; created_at: string; this_week: boolean; views: number };
 
 // this_week: since Sunday (Israel time). views: how many students saw it.
@@ -209,9 +260,25 @@ export async function listAnnouncements(classId: number, limit = 20): Promise<An
 }
 
 // Private to the teacher who wrote it.
-export async function getNotes(classId: number, userId: string): Promise<string> {
-  const rows = await sql`select body from teacher_notes where class_id = ${classId} and user_id = ${userId}`;
+export async function getNotes(classId: number, userId: string, month: string): Promise<string> {
+  const rows = await sql`
+    select body from teacher_notes where class_id = ${classId} and user_id = ${userId} and month = ${month}`;
   return (rows[0]?.body as string) ?? "";
+}
+
+export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function currentMonth(): string {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jerusalem" }).slice(0, 7);
+}
+
+// Months in which this teacher wrote notes for the class, newest first.
+export async function listNoteMonths(classId: number, userId: string): Promise<{ month: string; preview: string }[]> {
+  const rows = await sql`
+    select month, left(body, 80) as preview from teacher_notes
+    where class_id = ${classId} and user_id = ${userId} and body <> ''
+    order by month desc limit 36`;
+  return rows as { month: string; preview: string }[];
 }
 
 export const REMINDER_DAYS = 14;

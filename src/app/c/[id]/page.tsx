@@ -7,9 +7,9 @@ import { AnnouncementList } from "@/components/AnnouncementList";
 import { HelpBot } from "@/components/HelpBot";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { PulseButtons } from "@/components/PulseButtons";
-import { Loading, authorLabel, btn, btnSmall } from "@/components/ui";
+import { Loading, authorLabel, btnSmall } from "@/components/ui";
 import { requireMe } from "@/lib/auth";
-import { PULSE_KINDS, feedbackLimitOn, getClass, hasFeedbackToday, needsFeedbackReminder, listAnnouncements, listRequests, parseId } from "@/lib/classroom";
+import { PULSE_KINDS, feedbackLimitOn, getClass, getThreadForUser, hasFeedbackToday, needsFeedbackReminder, listAnnouncements, listRequests, parseId } from "@/lib/classroom";
 import { meToo } from "@/app/actions";
 
 // Student view of a class: understanding meter, requests board, lesson feedback.
@@ -32,13 +32,15 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
   const classId = parseId((await params).id);
   const cls = classId ? await getClass(classId) : null;
   if (!cls) notFound();
-  const [requests, sentToday, limited, announcements, remind] = await Promise.all([
+  const [requests, sentToday, limited, announcements, remind, thread] = await Promise.all([
     listRequests(cls.id),
     hasFeedbackToday(me.id, cls.owner_id),
     feedbackLimitOn(),
     listAnnouncements(cls.id, 50),
     me.role === "student" ? needsFeedbackReminder(me.id, cls.id) : false,
+    getThreadForUser(cls.id, me.id),
   ]);
+  const hasThread = thread !== null;
 
   return (
     <>
@@ -46,9 +48,6 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
         <Link href="/app" className="text-sm text-dim hover:text-mint">→ כל הכיתות</Link>
         <h1 className="text-4xl font-bold">{cls.name}</h1>
         <p className="text-muted">המורה: {cls.teacher_name}</p>
-        <Link href={`/c/${cls.id}/chat`} className={`${btn} mt-2`}>
-          💬 צ&apos;אט פרטי עם המורה
-        </Link>
       </section>
 
       {remind && (
@@ -72,7 +71,7 @@ async function StudentView({ params }: { params: Promise<{ id: string }> }) {
       <section id="feedback" className="flex scroll-mt-4 flex-col gap-4">
         <Label>בקשות</Label>
         <h2 className="text-2xl font-bold">מה הייתם רוצים מהמורה?</h2>
-        <HelpBot classId={cls.id} />
+        <HelpBot classId={cls.id} chatOpen={hasThread} />
         <FeedbackForm classId={cls.id} alreadySent={sentToday} limited={limited} defaultClass={me.className ?? undefined} />
 
         {requests.length === 0 ? (

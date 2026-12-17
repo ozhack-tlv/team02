@@ -34,13 +34,13 @@
    bg-ink = page background, text-paper = main text, text-mint = accent (blue),
    text-ember = warnings/errors, text-muted / text-dim = secondary text, border-line = borders. */
 @theme {
-  --color-ink: #f7f8fa;
+  --color-ink: #f5f5ff;
   --color-paper: #1f2937;
-  --color-mint: #2563eb;
+  --color-mint: #4f46e5;
   --color-ember: #c2410c;
   --color-muted: #4b5563;
   --color-dim: #6b7280;
-  --color-line: #e0e4ea;
+  --color-line: #e3e1f5;
   --font-sans: "Heebo", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
@@ -51,6 +51,7 @@
 
 body {
   background: var(--color-ink);
+  background-attachment: fixed;
   color: var(--color-paper);
   font-family: var(--font-sans);
 }
@@ -58,7 +59,26 @@ body {
 /* Soft, rounded cards and controls (utilities still win over these base rules). */
 @layer components {
   [class~="border"] {
-    border-radius: 0.75rem;
+    border-radius: 1rem;
+  }
+  [class~="border"]:not(input):not(textarea):not(button):not(li > button) {
+    box-shadow: 0 1px 2px rgb(91 79 224 / 0.06), 0 6px 20px rgb(91 79 224 / 0.06);
+  }
+  [class~="bg-mint"] {
+    color: #fff;
+  }
+  header {
+    border-bottom: 0 !important;
+    box-shadow: 0 2px 0 0 transparent, 0 8px 24px rgb(91 79 224 / 0.08);
+    position: relative;
+  }
+  header::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 4px;
+    background: var(--color-mint);
   }
   [class~="border"]:not(input):not(textarea):not(button) {
     background-color: #fff;

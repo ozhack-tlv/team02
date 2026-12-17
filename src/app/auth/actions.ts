@@ -7,21 +7,23 @@ import { checkPassword, endSession, safeEqual, startSession } from "@/lib/auth";
 const field = (fd: FormData, key: string, max: number) => String(fd.get(key) ?? "").trim().slice(0, max);
 
 // Student: name + the shared student code. The name becomes the student's identity.
-export async function studentLogin(_prev: string | null, formData: FormData): Promise<string | null> {
+export type StudentLoginState = { error: string | null; needClass: boolean };
+
+export async function studentLogin(_prev: StudentLoginState, formData: FormData): Promise<StudentLoginState> {
   const name = field(formData, "name", 40);
   const code = field(formData, "code", 40);
-  if (!name) return "חסר שם";
+  if (!name) return { error: "חסר שם", needClass: false };
 
   const rows = await sql`select value from app_settings where key = 'student_code'`;
   const expected = (rows[0]?.value as string) ?? "";
-  if (!expected || !safeEqual(code, expected)) return "הקוד שגוי";
+  if (!expected || !safeEqual(code, expected)) return { error: "הקוד שגוי", needClass: false };
 
   // A new student must register with a class; an existing student keeps the class on file.
   const userId = `s:${name.toLowerCase()}`;
   const className = field(formData, "class", 20);
   const existing = await sql`select 1 from profiles where user_id = ${userId}`;
   if (!existing[0]) {
-    if (!className) return "תלמיד חדש? כתבו גם את הכיתה שלכם, למשל י1";
+    if (!className) return { error: "השם הזה עוד לא רשום. כתבו את הכיתה שלכם כדי להירשם, למשל י1", needClass: true };
     await sql`
       insert into profiles (user_id, name, role, class) values (${userId}, ${name}, 'student', ${className})
       on conflict (user_id) do nothing`;

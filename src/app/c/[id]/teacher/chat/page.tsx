@@ -5,7 +5,10 @@ import { TopBar } from "@/components/Brand";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { TeacherHeader, teacherGate } from "@/components/teacher";
 import { Loading, time } from "@/components/ui";
-import { listThreads } from "@/lib/classroom";
+import { AnnouncementsSection } from "@/components/TeacherSections";
+import { openChatWith } from "@/app/actions";
+import { btn, input } from "@/components/ui";
+import { listStudentsWithoutThread, listThreads } from "@/lib/classroom";
 
 // Teacher's inbox: all private conversations with students, newest first.
 export default function TeacherChatListPage(props: PageProps<"/c/[id]/teacher/chat">) {
@@ -27,11 +30,33 @@ async function Inbox({ params }: { params: Promise<{ id: string }> }) {
   const gate = await teacherGate(params);
   if (!gate.cls) return gate.login;
   const { cls } = gate;
-  const threads = await listThreads(cls.id);
+  const [threads, students] = await Promise.all([listThreads(cls.id), listStudentsWithoutThread(cls.id)]);
 
   return (
     <>
-      <TeacherHeader cls={cls} active="chat" />
+      <TeacherHeader cls={cls} active="messages" />
+      <AnnouncementsSection cls={cls} />
+      <h2 className="text-2xl font-bold">צ&apos;אט פרטי עם תלמידים</h2>
+      {students.length > 0 && (
+        <form action={openChatWith} className="flex flex-col gap-2 border border-line p-4 sm:flex-row sm:items-center">
+          <input type="hidden" name="classId" value={cls.id} />
+          <label className="font-bold" htmlFor="studentId">
+            פתיחת שיחה עם תלמיד/ה:
+          </label>
+          <select id="studentId" name="studentId" required className={input} defaultValue="">
+            <option value="" disabled>
+              בחרו תלמיד/ה
+            </option>
+            {students.map((s) => (
+              <option key={s.user_id} value={s.user_id}>
+                {s.name}
+                {s.class ? ` · ${s.class}` : ""}
+              </option>
+            ))}
+          </select>
+          <button className={btn}>פתיחה</button>
+        </form>
+      )}
       {threads.length === 0 ? (
         <p className="text-muted">עדיין אף תלמיד לא פתח שיחה. תלמידים מגיעים לצ&apos;אט מהכפתור בדף הכיתה.</p>
       ) : (

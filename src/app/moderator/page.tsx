@@ -5,7 +5,9 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { Label, TopBar } from "@/components/Brand";
 import { Loading, authorLabel, time } from "@/components/ui";
 import { getModerator, requireMe } from "@/lib/auth";
-import { listModeratedPosts } from "@/lib/classroom";
+import { listModeratedPosts, listOpenReports } from "@/lib/classroom";
+import { resolveReport } from "@/app/actions";
+import { btnSmall } from "@/components/ui";
 import { NEED_LABELS } from "@/lib/needs";
 
 // Moderator page: every request and feedback, with the REAL author (even when posted anonymously).
@@ -39,7 +41,7 @@ async function ModeratorView() {
       </section>
     );
   }
-  const posts = await listModeratedPosts();
+  const [posts, reports] = await Promise.all([listModeratedPosts(), listOpenReports()]);
 
   return (
     <>
@@ -51,6 +53,43 @@ async function ModeratorView() {
         </p>
       </section>
 
+      <section className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold">דיווחים מהמורים ({reports.length})</h2>
+        {reports.length === 0 ? (
+          <p className="text-muted">אין דיווחים פתוחים.</p>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {reports.map((r) => (
+              <li key={r.id} className="flex flex-col gap-2 border border-ember/60 p-4">
+                <p className="text-sm text-dim">
+                  {r.kind === "request" ? "בקשה" : "מה יעזור להבין"} · {r.class_name} · דווח על ידי {r.reporter_name} ·{" "}
+                  <span dir="ltr">{time.format(new Date(r.created_at))}</span>
+                </p>
+                {r.needs && r.needs.length > 0 && <p className="text-muted">{r.needs.map((n) => NEED_LABELS[n] ?? n).join(" · ")}</p>}
+                <p className="leading-7">{r.text || <span className="text-dim">ללא טקסט (הודעה נמחקה?)</span>}</p>
+                <p className="text-sm">
+                  <span className="text-muted">מוצג לכולם: {authorLabel(r.shown_author, r.author_class)}</span>
+                  {" · "}
+                  <span className="font-bold text-ember">מי כתב באמת: {r.real_name ?? "לא ידוע"}</span>
+                </p>
+                <div className="flex gap-2">
+                  <form action={resolveReport}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className={btnSmall}>סגירת הדיווח</button>
+                  </form>
+                  <form action={resolveReport}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="delete" value="1" />
+                    <button className={btnSmall}>מחיקת ההודעה וסגירה</button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <h2 className="text-2xl font-bold">כל ההודעות</h2>
       {posts.length === 0 ? (
         <p className="text-muted">אין עדיין בקשות או הודעות למורה.</p>
       ) : (

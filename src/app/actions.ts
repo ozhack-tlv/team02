@@ -3,12 +3,32 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sql } from "@/lib/db";
-import { getThread, getThreadForUser, hasFeedbackToday, markThreadRead, parseId, type PulseKind } from "@/lib/classroom";
-import { ownsClass, requireMe } from "@/lib/auth";
+import { MONTH_RE, getThread, getThreadForUser, hasFeedbackToday, markThreadRead, parseId, type PulseKind } from "@/lib/classroom";
+import { getModerator, ownsClass, requireMe } from "@/lib/auth";
+import { isDisrespectful } from "@/lib/respect";
 import { NEED_LABELS, isNeedKey } from "@/lib/needs";
 
 function text(formData: FormData, key: string, max: number): string {
   return String(formData.get(key) ?? "").trim().slice(0, max);
+}
+
+const BLOCK_SECONDS = 60;
+
+// Students only: refuse while blocked; a disrespectful text is not saved and blocks writing for a minute.
+// Returns a message for the student, or null when the text may be saved.
+async function guardWrite(me: { id: string; role: string }, ...texts: string[]): Promise<string | null> {
+  if (me.role !== "student") return null;
+  const blocked = await sql`
+    select ceil(extract(epoch from (until - now())))::int as left from write_blocks
+    where user_id = ${me.id} and until > now()`;
+  if (blocked[0]) return `אי אפשר לכתוב כרגע. אפשר שוב בעוד ${blocked[0].left} שניות`;
+  if (isDisrespectful(...texts)) {
+    await sql`
+      insert into write_blocks (user_id, until) values (${me.id}, now() + make_interval(secs => ${BLOCK_SECONDS}))
+      on conflict (user_id) do update set until = excluded.until`;
+    return "ההודעה נמחקה כי היא לא מכבדת. אפשר לכתוב שוב בעוד דקה. כתבו בצורה מכבדת, ככה המורה יוכל לעזור 🙂";
+  }
+  return null;
 }
 
 // Only a teacher can create a class; it belongs to that teacher.
@@ -33,6 +53,8 @@ export async function addRequest(formData: FormData): Promise<{ ok: boolean; mes
   const author = text(formData, "author", 80) || null;
   const authorClass = text(formData, "authorClass", 20) || null;
   if (!classId || !body) return { ok: false, message: "חסר טקסט" };
+  const blockedMsg = await guardWrite(me, body, author ?? "");
+  if (blockedMsg) return { ok: false, message: blockedMsg };
   // Anonymous means no name - but then the class is required. The real user is kept for the moderator.
   if (!author && !authorClass) return { ok: false, message: "כדי לשלוח בעילום שם צריך לכתוב את הכיתה שלכם" };
   await sql`
@@ -103,6 +125,8 @@ export async function addFeedback(formData: FormData): Promise<{ ok: boolean; me
   const extra = text(formData, "comment", 300);
   const comment = (otherText ? `אחר: ${otherText}${extra ? ` | ${extra}` : ""}` : extra).slice(0, 460) || null;
   if (!classId) return { ok: false, message: "משהו השתבש" };
+  const blockedMsg = await guardWrite(me, comment ?? "");
+  if (blockedMsg) return { ok: false, message: blockedMsg };
   if (!needs.length && !comment) return { ok: false, message: "בחרו לפחות דבר אחד שיעזור לכם, או כתבו כמה מילים" };
   if (!authorClass) return { ok: false, message: "זה אנונימי, ולכן צריך לכתוב את הכיתה שלכם" };
 
@@ -123,11 +147,13 @@ export async function addFeedback(formData: FormData): Promise<{ ok: boolean; me
 // ----- Private chat -----
 
 // The student's thread is created automatically on their first message.
-export async function sendStudentMessage(formData: FormData) {
+export async function sendStudentMessage(formData: FormData): Promise<string | null> {
   const me = await requireMe();
   const classId = parseId(String(formData.get("classId")));
   const body = text(formData, "text", 500);
-  if (!classId || !body) return;
+  if (!classId || !body) return null;
+  const blockedMsg = await guardWrite(me, body);
+  if (blockedMsg) return blockedMsg;
 
   let thread = await getThreadForUser(classId, me.id);
   if (!thread) {
@@ -137,10 +163,64 @@ export async function sendStudentMessage(formData: FormData) {
       on conflict (class_id, user_id) do nothing`;
     thread = await getThreadForUser(classId, me.id);
   }
-  if (!thread) return;
+  if (!thread) return null;
   await sql`insert into chat_messages (thread_id, from_teacher, text) values (${thread.id}, false, ${body})`;
   await sql`update chat_threads set teacher_unread = teacher_unread + 1, last_message_at = now() where id = ${thread.id}`;
   revalidatePath(`/c/${classId}`, "layout");
+  return null;
+}
+
+// A teacher reports a student's message to the moderator.
+export async function reportPost(formData: FormData) {
+  const me = await requireMe();
+  const classId = parseId(String(formData.get("classId")));
+  const id = parseId(String(formData.get("id")));
+  const kind = String(formData.get("kind"));
+  if (!classId || !id || (kind !== "feedback" && kind !== "request") || !(await ownsClass(me, classId))) return;
+  const found =
+    kind === "feedback"
+      ? await sql`select 1 from feedback where id = ${id} and class_id = ${classId}`
+      : await sql`select 1 from requests where id = ${id} and class_id = ${classId}`;
+  if (!found[0]) return;
+  await sql`
+    insert into reports (kind, item_id, class_id, reporter_id) values (${kind}, ${id}, ${classId}, ${me.id})
+    on conflict do nothing`;
+  revalidatePath(`/c/${classId}/teacher`, "layout");
+  revalidatePath("/moderator");
+}
+
+// Moderator: close a report, optionally deleting the reported message too.
+export async function resolveReport(formData: FormData) {
+  await requireMe();
+  if (!(await getModerator())) return;
+  const id = parseId(String(formData.get("id")));
+  if (!id) return;
+  if (formData.get("delete") === "1") {
+    const rows = await sql`select kind, item_id from reports where id = ${id}`;
+    const r = rows[0];
+    if (r?.kind === "feedback") await sql`delete from feedback where id = ${r.item_id as number}`;
+    if (r?.kind === "request") await sql`delete from requests where id = ${r.item_id as number}`;
+  }
+  await sql`update reports set resolved = true where id = ${id}`;
+  revalidatePath("/moderator");
+  revalidatePath("/c", "layout");
+}
+
+// The teacher opens a private chat with a student who has not written first.
+export async function openChatWith(formData: FormData) {
+  const me = await requireMe();
+  const classId = parseId(String(formData.get("classId")));
+  const studentId = String(formData.get("studentId") ?? "");
+  if (!classId || !studentId || !(await ownsClass(me, classId))) return;
+  const student = await sql`select name from profiles where user_id = ${studentId} and role = 'student'`;
+  if (!student[0]) return;
+  await sql`
+    insert into chat_threads (class_id, student_name, user_id) values (${classId}, ${student[0].name as string}, ${studentId})
+    on conflict (class_id, user_id) do nothing`;
+  const thread = await getThreadForUser(classId, studentId);
+  if (!thread) return;
+  revalidatePath(`/c/${classId}`, "layout");
+  redirect(`/c/${classId}/teacher/chat/${thread.id}`);
 }
 
 export async function sendTeacherMessage(formData: FormData) {
@@ -195,9 +275,10 @@ export async function saveNotes(formData: FormData) {
   const me = await requireMe();
   const classId = parseId(String(formData.get("classId")));
   const body = text(formData, "body", 10000);
-  if (!classId || !(await ownsClass(me, classId))) return;
+  const month = String(formData.get("month") ?? "");
+  if (!classId || !MONTH_RE.test(month) || !(await ownsClass(me, classId))) return;
   await sql`
-    insert into teacher_notes (class_id, user_id, body) values (${classId}, ${me.id}, ${body})
-    on conflict (class_id, user_id) do update set body = ${body}, updated_at = now()`;
+    insert into teacher_notes (class_id, user_id, month, body) values (${classId}, ${me.id}, ${month}, ${body})
+    on conflict (class_id, user_id, month) do update set body = ${body}, updated_at = now()`;
   revalidatePath(`/c/${classId}/teacher/notes`);
 }

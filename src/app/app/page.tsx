@@ -7,6 +7,9 @@ import { requireMe } from "@/lib/auth";
 import { listClasses } from "@/lib/classroom";
 import { createClass } from "../actions";
 
+// Class cards share one accent stripe.
+const stripe = () => ({ borderTopColor: "#4f46e5", borderTopWidth: 5 });
+
 // Dashboard (after sign-in): everyone sees the classes; only teachers can open a new one.
 export default function Dashboard() {
   return (
@@ -67,7 +70,7 @@ async function HomeContent() {
               <ul className="grid gap-3 sm:grid-cols-2">
                 {mine.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/c/${c.id}/teacher`} className="block border border-mint/50 p-4 hover:border-mint">
+                    <Link href={`/c/${c.id}/teacher`} style={stripe()} className="block border border-line p-4 transition hover:-translate-y-0.5">
                       <p className="text-lg font-bold">{c.name}</p>
                       <p className="text-sm text-mint">לוח המורה ←</p>
                     </Link>
@@ -87,7 +90,7 @@ async function HomeContent() {
           <ul className="grid gap-3 sm:grid-cols-2">
             {classes.map((c) => (
               <li key={c.id}>
-                <Link href={`/c/${c.id}`} className="block border border-line p-4 hover:border-mint">
+                <Link href={`/c/${c.id}`} style={stripe()} className="block border border-line p-4 transition hover:-translate-y-0.5">
                   <p className="text-lg font-bold">{c.name}</p>
                   <p className="text-sm text-muted">{c.teacher_name}</p>
                 </Link>

@@ -1,4 +1,5 @@
-import { btn, input, time } from "@/components/ui";
+import { ChatForm } from "@/components/ChatForm";
+import { time } from "@/components/ui";
 import type { MessageRow } from "@/lib/classroom";
 
 // A chat conversation: message bubbles + a send box.
@@ -13,7 +14,7 @@ export function Chat({
   messages: MessageRow[];
   asTeacher: boolean;
   otherName: string;
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<void | string | null>;
   hidden: Record<string, string | number>;
 }) {
   return (
@@ -38,13 +39,7 @@ export function Chat({
           );
         })}
       </ol>
-      <form action={action} className="flex gap-2">
-        {Object.entries(hidden).map(([k, v]) => (
-          <input key={k} type="hidden" name={k} value={v} />
-        ))}
-        <input name="text" required maxLength={500} autoComplete="off" placeholder="כתבו הודעה..." className={input} />
-        <button className={btn}>שליחה</button>
-      </form>
+      <ChatForm action={action} hidden={hidden} />
     </div>
   );
 }

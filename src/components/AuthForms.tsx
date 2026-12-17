@@ -5,16 +5,22 @@ import { studentLogin, teacherLogin } from "@/app/auth/actions";
 import { btn, input } from "@/components/ui";
 
 export function StudentForm() {
-  const [error, action, pending] = useActionState(studentLogin, null);
+  const [state, action, pending] = useActionState(studentLogin, { error: null, needClass: false });
+  // Controlled fields keep what was typed after the action runs (forms reset otherwise).
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [cls, setCls] = useState("");
   return (
     <form action={action} className="flex flex-col gap-3">
-      <input name="name" required maxLength={40} autoComplete="off" placeholder="השם שלכם" className={input} />
-      <input name="class" maxLength={20} autoComplete="off" placeholder="כיתה (לתלמיד חדש), למשל י1" className={input} />
-      <input name="code" required dir="ltr" inputMode="numeric" autoComplete="off" placeholder="קוד תלמידים" className={`${input} text-start`} />
+      <input name="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={40} autoComplete="off" placeholder="השם שלכם" className={input} />
+      <input name="code" value={code} onChange={(e) => setCode(e.target.value)} required dir="ltr" inputMode="numeric" autoComplete="off" placeholder="קוד תלמידים" className={`${input} text-start`} />
+      {state.needClass && (
+        <input name="class" value={cls} onChange={(e) => setCls(e.target.value)} required maxLength={20} autoComplete="off" autoFocus placeholder="הכיתה שלכם, למשל י1" className={input} />
+      )}
       <button disabled={pending} className={btn}>
-        {pending ? "נכנס..." : "כניסה"}
+        {pending ? "נכנס..." : state.needClass ? "הרשמה וכניסה" : "כניסה"}
       </button>
-      {error && <p className="text-ember" role="alert">{error}</p>}
+      {state.error && <p className="text-ember" role="alert">{state.error}</p>}
     </form>
   );
 }

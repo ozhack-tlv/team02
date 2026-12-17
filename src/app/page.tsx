@@ -6,6 +6,7 @@ import { btn } from "@/components/ui";
 import { getMe } from "@/lib/auth";
 
 // Public landing page: what the site is, and two ways in (student / teacher).
+const TINT = "bg-indigo-50";
 const FEATURES = [
   { icon: "🙋", title: "בקשות לכיתה", text: "מבקשים מה שצריך, גם בעילום שם. המורה רואה ועונה, ואחרים יכולים ללחוץ ״גם אני״." },
   { icon: "🚦", title: "מד הבנה חי", text: "בזמן השיעור לוחצים ״הבנתי״, ״לא הבנתי״ או ״מהר מדי״. המורה רואה את התמונה של הכיתה." },
@@ -19,8 +20,8 @@ export default function Landing() {
       <TopBar />
       <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-14 px-6 py-14">
         <section className="flex flex-col gap-5">
-          <h1 className="text-5xl font-bold leading-tight sm:text-6xl">
-            קול הכיתה
+          <h1 className="w-fit text-5xl font-extrabold leading-tight text-mint sm:text-7xl">
+            🎙️ קול הכיתה
 
           </h1>
           <p className="max-w-2xl text-xl text-muted">
@@ -37,7 +38,7 @@ export default function Landing() {
           <Label>מה יש באתר</Label>
           <ul className="grid gap-4 sm:grid-cols-2">
             {FEATURES.map((f) => (
-              <li key={f.title} className="flex flex-col gap-2 border border-line p-5">
+              <li key={f.title} className={`flex flex-col gap-2 border border-line p-5 ${TINT}`}>
                 <p className="text-3xl" aria-hidden>
                   {f.icon}
                 </p>
@@ -74,7 +75,7 @@ async function Entry() {
     <section className="grid gap-4 sm:grid-cols-2">
       <Link
         href="/auth/student"
-        className="group flex flex-col gap-3 border border-line p-6 transition hover:border-mint"
+        className="group flex flex-col gap-3 border border-line bg-indigo-50 p-6 transition hover:-translate-y-1 hover:border-mint"
       >
         <p className="text-4xl" aria-hidden>
           🎒
@@ -85,7 +86,7 @@ async function Entry() {
       </Link>
       <Link
         href="/auth/teacher"
-        className="group flex flex-col gap-3 border border-line p-6 transition hover:border-mint"
+        className="group flex flex-col gap-3 border border-line bg-indigo-50 p-6 transition hover:-translate-y-1 hover:border-mint"
       >
         <p className="text-4xl" aria-hidden>
           🧑‍🏫
