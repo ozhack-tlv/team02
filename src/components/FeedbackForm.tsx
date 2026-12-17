@@ -8,6 +8,7 @@ import { btn, input } from "@/components/ui";
 // Each student can send one feedback per teacher per day (also enforced in the database).
 export function FeedbackForm({ classId, alreadySent }: { classId: number; alreadySent: boolean }) {
   const [rating, setRating] = useState(0);
+  const [verdict, setVerdict] = useState<"good" | "bad" | null>(null);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,6 +31,30 @@ export function FeedbackForm({ classId, alreadySent }: { classId: number; alread
     >
       <input type="hidden" name="classId" value={classId} />
       <input type="hidden" name="rating" value={rating} />
+      <input type="hidden" name="verdict" value={verdict ?? ""} />
+      <p className="font-bold">האם השיעור היה טוב?</p>
+      <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="האם השיעור היה טוב">
+        {(
+          [
+            ["good", "👍 היה טוב"],
+            ["bad", "👎 לא היה טוב"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            type="button"
+            key={key}
+            role="radio"
+            aria-checked={verdict === key}
+            onClick={() => setVerdict(key)}
+            className={`border px-4 py-3 text-lg transition ${
+              verdict === key ? "border-mint bg-mint text-ink" : "border-line bg-white hover:border-mint"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <p className="font-bold">דירוג</p>
       <div className="flex gap-1" dir="ltr" role="radiogroup" aria-label="דירוג">
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -46,8 +71,15 @@ export function FeedbackForm({ classId, alreadySent }: { classId: number; alread
         ))}
       </div>
       <input name="authorClass" required maxLength={20} placeholder="הכיתה שלכם (חובה), למשל יא3" className={input} />
-      <textarea name="comment" maxLength={300} rows={2} placeholder="מה היה טוב? מה אפשר לשפר? (לא חובה)" className={input} />
-      <button disabled={!rating} className={btn}>
+      <textarea
+        name="comment"
+        required
+        maxLength={300}
+        rows={3}
+        placeholder={verdict === "bad" ? "למה לא היה טוב? מה אפשר לשפר?" : verdict === "good" ? "למה היה טוב? מה עזר לכם?" : "למה? (חובה)"}
+        className={input}
+      />
+      <button disabled={!rating || !verdict} className={btn}>
         שליחת משוב
       </button>
       {error && <p className="text-ember" role="alert">{error}</p>}

@@ -94,15 +94,18 @@ export async function addFeedback(formData: FormData): Promise<{ ok: boolean; me
   const me = await requireMe();
   const classId = parseId(String(formData.get("classId")));
   const rating = Number(formData.get("rating"));
-  const comment = text(formData, "comment", 300) || null;
+  const comment = text(formData, "comment", 300);
   const authorClass = text(formData, "authorClass", 20);
+  const verdict = formData.get("verdict");
   if (!classId || !Number.isInteger(rating) || rating < 1 || rating > 5) return { ok: false, message: "חסר דירוג" };
+  if (verdict !== "good" && verdict !== "bad") return { ok: false, message: "בחרו אם השיעור היה טוב או לא טוב" };
+  if (!comment) return { ok: false, message: "כתבו למה (בכמה מילים)" };
   if (!authorClass) return { ok: false, message: "המשוב אנונימי, ולכן צריך לכתוב את הכיתה שלכם" };
 
   // The unique index (user, teacher, day) makes a second feedback the same day a no-op.
   const inserted = await sql`
-    insert into feedback (class_id, rating, comment, author_class, user_id, teacher_id)
-    select ${classId}, ${rating}, ${comment}, ${authorClass}, ${me.id}, c.owner_id from classes c where c.id = ${classId}
+    insert into feedback (class_id, rating, comment, verdict, author_class, user_id, teacher_id)
+    select ${classId}, ${rating}, ${comment}, ${verdict}, ${authorClass}, ${me.id}, c.owner_id from classes c where c.id = ${classId}
     on conflict (user_id, teacher_id, day) do nothing
     returning id`;
   revalidatePath(`/c/${classId}`, "layout");

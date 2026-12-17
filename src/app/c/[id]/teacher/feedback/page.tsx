@@ -38,6 +38,10 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
             <>
               ממוצע <span className="text-mint">{feedback.average}</span> / 5{" "}
               <span className="text-base font-normal text-muted">({feedback.count} משובים)</span>
+              <span className="mt-2 flex gap-4 text-base font-normal">
+                <span className="text-mint">👍 היה טוב: {feedback.good}</span>
+                <span className="text-ember">👎 לא היה טוב: {feedback.bad}</span>
+              </span>
             </>
           ) : (
             "אין משובים עדיין"
@@ -50,6 +54,7 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
                 {"★".repeat(f.rating)}
                 <span className="text-dim">{"★".repeat(5 - f.rating)}</span>
               </span>
+              <span className="shrink-0">{f.verdict === "good" ? "👍" : f.verdict === "bad" ? "👎" : ""}</span>
               <span className="flex-1">
                 {f.comment ?? <span className="text-dim">ללא הערה</span>}
                 <span className="text-sm text-dim"> · אנונימי · {f.author_class ?? "?"}</span>
@@ -61,7 +66,7 @@ async function FeedbackView({ params }: { params: Promise<{ id: string }> }) {
           ))}
         </ul>
       </section>
-      <p className="text-sm text-dim">המשובים אנונימיים. רק מי שיש לו את קוד המורה רואה את הדף הזה.</p>
+      <p className="text-sm text-dim">המשובים אנונימיים. רק מורה הכיתה רואה את הדף הזה.</p>
     </>
   );
 }

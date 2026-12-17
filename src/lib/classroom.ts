@@ -19,6 +19,7 @@ export type FeedbackRow = {
   rating: number;
   comment: string | null;
   author_class: string | null;
+  verdict: "good" | "bad" | null;
   created_at: string;
 };
 export type PulseKind = "got_it" | "lost" | "too_fast" | "need_break";
@@ -73,13 +74,15 @@ export async function pulseCounts(classId: number): Promise<Record<PulseKind, nu
 
 export async function feedbackSummary(classId: number) {
   const [stats] = (await sql`
-    select count(*)::int as n, coalesce(round(avg(rating)::numeric, 1), 0)::float as avg
-    from feedback where class_id = ${classId}`) as { n: number; avg: number }[];
+    select count(*)::int as n, coalesce(round(avg(rating)::numeric, 1), 0)::float as avg,
+      count(*) filter (where verdict = 'good')::int as good,
+      count(*) filter (where verdict = 'bad')::int as bad
+    from feedback where class_id = ${classId}`) as { n: number; avg: number; good: number; bad: number }[];
   const recent = (await sql`
-    select id, rating, comment, author_class, created_at from feedback
+    select id, rating, comment, author_class, verdict, created_at from feedback
     where class_id = ${classId}
     order by created_at desc limit 30`) as FeedbackRow[];
-  return { count: stats.n, average: stats.avg, recent };
+  return { count: stats.n, average: stats.avg, good: stats.good, bad: stats.bad, recent };
 }
 
 // ----- Private chat -----
@@ -165,7 +168,7 @@ export async function listModeratedPosts(): Promise<ModeratedPost[]> {
              p.name as real_name, c.name as class_name, c.teacher_name, r.created_at
       from requests r join classes c on c.id = r.class_id left join profiles p on p.user_id = r.user_id
       union all
-      select f.id, 'feedback' as kind, coalesce(f.comment, '') as text, f.rating, null as shown_author, f.author_class,
+      select f.id, 'feedback' as kind, (case f.verdict when 'good' then 'טוב: ' when 'bad' then 'לא טוב: ' else '' end) || coalesce(f.comment, '') as text, f.rating, null as shown_author, f.author_class,
              p.name as real_name, c.name as class_name, c.teacher_name, f.created_at
       from feedback f join classes c on c.id = f.class_id left join profiles p on p.user_id = f.user_id
     ) x order by created_at desc limit 200`;
